@@ -1,0 +1,68 @@
+@startuml
+' A2. Компактная диаграмма деятельности project-service в стиле дорожек.
+
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 14
+skinparam dpi 180
+skinparam monochrome true
+skinparam ArrowColor black
+skinparam ArrowThickness 1.2
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityStartColor white
+skinparam ActivityEndColor black
+skinparam SwimlaneBorderColor black
+skinparam SwimlaneTitleBackgroundColor white
+skinparam TitleFontStyle italic
+skinparam TitleFontSize 18
+
+title Работа с проектами, досками, задачами и файлами
+
+|Пользователь|
+start
+:Выбор действия\nв проекте или доске;
+
+|Фронтенд|
+:Формирование запроса\nс access token;
+
+|Бэкенд (project-service)|
+:Проверка JWT,\nсессии и прав доступа;
+if (Доступ разрешен?) then (Да)
+  if (Тип действия?) then (Проект/доска)
+    :Создание, изменение\nили удаление;
+  elseif (Задача/колонка)
+    :Создание, изменение,\nперемещение или удаление;
+  elseif (Файл)
+    :Проверка и сохранение\nфайла;
+  else (Приглашение)
+    :Создание приглашения\nи письма пользователю;
+  endif
+
+  if (Есть текст или\nизображение?) then (Да)
+    :Отправка контента\nна модерацию;
+    :Применение результата\nмодерации;
+  else (Нет)
+    :Модерация\nне требуется;
+  endif
+
+  :Возврат актуального\nсостояния;
+else (Нет)
+  :Возврат ошибки доступа;
+endif
+
+|Фронтенд|
+if (Операция успешна?) then (Да)
+  :Обновление страницы\nпроекта или доски;
+else (Нет)
+  :Показ ошибки;
+endif
+
+|Пользователь|
+:Просмотр результата;
+stop
+@enduml

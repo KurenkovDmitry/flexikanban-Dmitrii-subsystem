@@ -1,0 +1,19 @@
+@startuml FlexiKanban email-service Components
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Ext(userSvc, "user-service", "Spring Boot", "Вызывает отправку писем для пользователей")
+
+Container_Boundary(emailSvc, "email-service (Spring Boot)") {
+    Component(grpc, "GrpcEmailService", "gRPC server", "sendEmail RPC")
+    Component(emailLogic, "EmailService", "Service", "Валидация и делегирование на producer")
+    Component(producer, "EmailKafkaProducer", "KafkaTemplate", "Публикует email-priority/email-proto")
+}
+
+Container_Ext(kafkaCore, "Kafka (core)", "Kafka", "email-priority, email-proto")
+
+Rel(userSvc, grpc, "sendEmail", "gRPC")
+Rel(grpc, emailLogic, "Делегирует")
+Rel(emailLogic, producer, "Отправляет события")
+Rel(producer, kafkaCore, "Kafka produce")
+
+@enduml

@@ -1,0 +1,354 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<USAGE
+Usage:
+  scripts/server-prep.sh --host user@server [options]
+
+Required:
+  --host <user@server>        SSH target
+
+Options:
+  --domain <domain>           server_name for nginx (default: _)
+  --app-root <path>           app root on server (default: /home/flexikanban/flexikanban-backend)
+  --env-file <local-path>     local .env to upload into shared/.env
+  --ssh-port <port>           SSH port (default: 22)
+  --ssh-key <key-path>        private SSH key
+  --enable-ufw                enable UFW and open SSH + Nginx Full
+  --help                      show this help
+
+Examples:
+  scripts/server-prep.sh --host deploy@1.2.3.4 --domain api.example.com
+  scripts/server-prep.sh --host root@1.2.3.4 --env-file .env --enable-ufw
+USAGE
+}
+
+HOST=""
+DOMAIN="_"
+APP_ROOT="/home/flexikanban/flexikanban-backend"
+ENV_FILE=""
+SSH_PORT="22"
+SSH_KEY=""
+ENABLE_UFW="0"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host)
+      HOST="${2:-}"
+      shift 2
+      ;;
+    --domain)
+      DOMAIN="${2:-}"
+      shift 2
+      ;;
+    --app-root)
+      APP_ROOT="${2:-}"
+      shift 2
+      ;;
+    --env-file)
+      ENV_FILE="${2:-}"
+      shift 2
+      ;;
+    --ssh-port)
+      SSH_PORT="${2:-}"
+      shift 2
+      ;;
+    --ssh-key)
+      SSH_KEY="${2:-}"
+      shift 2
+      ;;
+    --enable-ufw)
+      ENABLE_UFW="1"
+      shift
+      ;;
+    --help|-h)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      usage
+      exit 1
+      ;;
+  esac
+done
+
+if [[ -z "$HOST" ]]; then
+  echo "--host is required" >&2
+  usage
+  exit 1
+fi
+
+if [[ -n "$ENV_FILE" && ! -f "$ENV_FILE" ]]; then
+  echo "env file not found: $ENV_FILE" >&2
+  exit 1
+fi
+
+SSH_OPTS=(
+  -p "$SSH_PORT"
+  -o StrictHostKeyChecking=accept-new
+)
+if [[ -n "$SSH_KEY" ]]; then
+  SSH_OPTS+=( -i "$SSH_KEY" )
+fi
+
+REMOTE_ENV_TMP=""
+if [[ -n "$ENV_FILE" ]]; then
+  REMOTE_ENV_TMP="./flexikanban-shared-env-$$"
+  echo "Uploading $ENV_FILE -> $HOST:$REMOTE_ENV_TMP"
+  scp "${SSH_OPTS[@]}" "$ENV_FILE" "$HOST:$REMOTE_ENV_TMP"
+fi
+
+echo "Running remote server preparation on $HOST"
+ssh "${SSH_OPTS[@]}" "$HOST" "bash -s" -- "$APP_ROOT" "$DOMAIN" "$REMOTE_ENV_TMP" "$ENABLE_UFW" <<'REMOTE_SCRIPT'
+set -euo pipefail
+
+APP_ROOT="$1"
+DOMAIN="$2"
+REMOTE_ENV_TMP="$3"
+ENABLE_UFW="$4"
+
+if command -v sudo >/dev/null 2>&1; then
+  SUDO="sudo"
+else
+  SUDO=""
+fi
+
+if [[ "$(id -u)" -ne 0 && -z "$SUDO" ]]; then
+  echo "This script needs root privileges (run as root or install sudo)." >&2
+  exit 1
+fi
+
+if ! command -v apt-get >/dev/null 2>&1; then
+  echo "Unsupported OS: apt-get not found. This script currently supports Debian/Ubuntu." >&2
+  exit 1
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+
+$SUDO apt-get update -y
+$SUDO apt-get install -y ca-certificates curl gnupg lsb-release nginx ufw openssl
+
+install_docker_repo() {
+  $SUDO install -m 0755 -d /etc/apt/keyrings
+  if [[ ! -f /etc/apt/keyrings/docker.gpg ]]; then
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | $SUDO gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+    $SUDO chmod a+r /etc/apt/keyrings/docker.gpg
+  fi
+
+  . /etc/os-release
+  DISTRO_ID="${ID:-}"
+  if [[ "$DISTRO_ID" != "ubuntu" && "$DISTRO_ID" != "debian" ]]; then
+    echo "Unsupported distro for Docker apt repo: $DISTRO_ID" >&2
+    exit 1
+  fi
+  ARCH="$(dpkg --print-architecture)"
+  CODENAME="${VERSION_CODENAME:-}"
+  if [[ -z "$CODENAME" ]]; then
+    echo "Cannot detect VERSION_CODENAME from /etc/os-release" >&2
+    exit 1
+  fi
+
+  echo "deb [arch=${ARCH} signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/${DISTRO_ID} ${CODENAME} stable" |
+    $SUDO tee /etc/apt/sources.list.d/docker.list >/dev/null
+}
+
+if ! command -v docker >/dev/null 2>&1; then
+  install_docker_repo
+  $SUDO apt-get update -y
+  $SUDO apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+else
+  if ! docker compose version >/dev/null 2>&1; then
+    $SUDO apt-get install -y docker-compose-plugin
+  fi
+fi
+
+$SUDO systemctl enable docker
+$SUDO systemctl restart docker
+
+RUN_USER="${SUDO_USER:-$USER}"
+if id -nG "$RUN_USER" | grep -qw docker; then
+  echo "User $RUN_USER already in docker group"
+else
+  $SUDO usermod -aG docker "$RUN_USER"
+  echo "User $RUN_USER added to docker group (new login required)"
+fi
+
+$SUDO mkdir -p "$APP_ROOT"/releases "$APP_ROOT"/shared "$APP_ROOT"/shared/db_backups "$APP_ROOT"/logs
+$SUDO chown -R "$RUN_USER":"$RUN_USER" "$APP_ROOT"
+
+ENV_TARGET="$APP_ROOT/shared/.env"
+if [[ -n "$REMOTE_ENV_TMP" && -f "$REMOTE_ENV_TMP" ]]; then
+  $SUDO mv "$REMOTE_ENV_TMP" "$ENV_TARGET"
+  $SUDO chown "$RUN_USER":"$RUN_USER" "$ENV_TARGET"
+  echo "Using uploaded .env file"
+elif [[ ! -f "$ENV_TARGET" ]]; then
+  rand_hex() { openssl rand -hex 32; }
+  cat > /tmp/flexikanban.env <<ENVFILE
+# Generated template. Replace placeholders before first deploy.
+
+EMAIL_USERNAME=
+EMAIL_PASSWORD=
+EMAIL_ACCOUNTS=""
+
+DOCKER_LOG_DRIVER=json-file
+DOCKER_LOG_MAX_SIZE=10m
+DOCKER_LOG_MAX_FILE=3
+
+DB_SERVICE_DB_USER=postgres
+DB_SERVICE_DB_PASSWORD=$(rand_hex)
+DB_SERVICE_DB_NAME=flexikanban
+
+ADMIN_PANEL_PASSWORD=$(rand_hex)
+API_KEYS_ADMIN_TOKEN=$(rand_hex)
+API_KEYS_VIEW_TOKEN=$(rand_hex)
+ADMIN_PANEL_SECRET_KEY=$(rand_hex)
+ADMINER_ACCESS_TOKEN=
+ADMINER_PUBLIC_URL=/adminer/
+
+ALLOWED_ORIGINS=https://your-frontend-domain.com
+PROJECT_WS_TOKEN_SECRET=$(rand_hex)
+PROJECT_WS_INTERNAL_TOKEN=$(rand_hex)
+WS_TOKEN_TTL=60s
+WS_TOKEN_SINGLE_USE=true
+INVITE_BASE_URL=https://your-frontend-domain.com/invite
+INVITE_TOKEN_TTL=72h
+
+USER_SYNC_MODE=kafka
+KAFKA_USER_SYNC_BOOTSTRAP_SERVERS=kafka-sync:9092
+KAFKA_USER_SYNC_TOPIC=user-sync-topic
+KAFKA_USER_SYNC_ACK_TOPIC=user-sync-response-topic
+KAFKA_USER_SYNC_GROUP_ID=project-service-user-sync
+
+CHAT_SYNC_MODE=kafka
+KAFKA_CHAT_BOOTSTRAP_SERVERS=kafka-chat:9092
+KAFKA_CHAT_TOPIC=chat-events
+KAFKA_CHAT_GROUP_ID=project-service-chat-sync
+KAFKA_CHAT_RECENT_LIMIT=20
+
+KAFKA_EMAIL_BOOTSTRAP_SERVERS=kafka:9092
+KAFKA_EMAIL_TOPIC=email-proto
+SCHEMA_REGISTRY_URL=http://schema-registry:8081
+
+CHAT_ALLOWED_ORIGINS=https://your-frontend-domain.com
+CHAT_KAFKA_BROKERS=kafka-chat:9092
+CHAT_PROJECT_VALIDATE_URL=http://project-service:8082/projects/internal/chats/token/validate
+CHAT_PROJECT_INTERNAL_TOKEN=$(rand_hex)
+CHAT_INTERNAL_TOKEN=$(rand_hex)
+CHAT_WS_RATE_LIMIT=10
+CHAT_WS_MAX_MESSAGE_BYTES=65536
+
+MODERATION_ADMIN_API_KEY=$(rand_hex)
+ENVFILE
+
+  $SUDO mv /tmp/flexikanban.env "$ENV_TARGET"
+  $SUDO chown "$RUN_USER":"$RUN_USER" "$ENV_TARGET"
+  echo "Generated new shared/.env template"
+else
+  echo "shared/.env already exists, keeping current file"
+fi
+
+$SUDO chmod 600 "$ENV_TARGET"
+
+if ! $SUDO docker network inspect monitoring-net >/dev/null 2>&1; then
+  $SUDO docker network create monitoring-net >/dev/null
+fi
+
+cat > /tmp/flexikanban.conf <<'NGINX'
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name __SERVER_NAME__;
+
+    client_max_body_size 20m;
+    proxy_connect_timeout 10s;
+    proxy_send_timeout 120s;
+    proxy_read_timeout 120s;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    location /admin/ {
+        proxy_pass http://127.0.0.1:8090;
+    }
+
+    location /adminer/ {
+        proxy_pass http://127.0.0.1:8091/;
+    }
+
+    location /api/users/ {
+        proxy_pass http://127.0.0.1:8080/api/users/;
+    }
+
+    location /avatars/ {
+        proxy_pass http://127.0.0.1:8080/avatars/;
+    }
+
+    location /api/email/ {
+        proxy_pass http://127.0.0.1:8081/api/email/;
+    }
+
+    location /projects/ {
+        proxy_pass http://127.0.0.1:8082/projects/;
+    }
+
+    location /api/chat/ {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_pass http://127.0.0.1:8086/api/v1/;
+    }
+
+    location = /chat/healthz {
+        proxy_pass http://127.0.0.1:8086/healthz;
+    }
+}
+NGINX
+
+SAFE_DOMAIN="$DOMAIN"
+if [[ -z "$SAFE_DOMAIN" ]]; then
+  SAFE_DOMAIN="_"
+fi
+sed -i "s/__SERVER_NAME__/${SAFE_DOMAIN}/g" /tmp/flexikanban.conf
+
+$SUDO mv /tmp/flexikanban.conf /etc/nginx/sites-available/flexikanban.conf
+$SUDO ln -sfn /etc/nginx/sites-available/flexikanban.conf /etc/nginx/sites-enabled/flexikanban.conf
+$SUDO rm -f /etc/nginx/sites-enabled/default
+$SUDO nginx -t
+$SUDO systemctl enable nginx
+$SUDO systemctl restart nginx
+
+if [[ "$ENABLE_UFW" == "1" ]]; then
+  $SUDO ufw allow OpenSSH
+  $SUDO ufw allow 'Nginx Full'
+  $SUDO ufw --force enable
+  echo "UFW enabled"
+else
+  echo "UFW config skipped (use --enable-ufw to enable)"
+fi
+
+echo
+echo "Server preparation completed:"
+echo "  APP_ROOT: $APP_ROOT"
+echo "  shared env: $ENV_TARGET"
+echo "  nginx conf: /etc/nginx/sites-available/flexikanban.conf"
+echo
+echo "Runtime versions:"
+$SUDO docker --version
+$SUDO docker compose version
+nginx -v || true
+
+echo
+echo "Current host resources:"
+free -h || true
+df -h / || true
+REMOTE_SCRIPT
+
+echo "Done."

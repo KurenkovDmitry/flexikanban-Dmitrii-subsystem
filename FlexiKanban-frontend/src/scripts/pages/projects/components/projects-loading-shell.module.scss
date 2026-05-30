@@ -1,0 +1,27 @@
+.titleSkeleton:global(.MuiSkeleton-root) {
+    flex-shrink: 0;
+}
+
+.searchSkeleton:global(.MuiSkeleton-root) {
+    flex-grow: 1;
+    height: 54px;
+    border-radius: 12px;
+}
+
+.sortSkeleton:global(.MuiSkeleton-root) {
+    width: 54px;
+    height: 54px;
+    flex-shrink: 0;
+    border-radius: 16px;
+}
+
+.counterSkeleton:global(.MuiSkeleton-root) {
+    width: 48px;
+    height: 32px;
+    border-radius: 12px;
+}
+
+.cardSkeleton:global(.MuiSkeleton-root) {
+    height: 216px;
+    border-radius: 16px;
+}

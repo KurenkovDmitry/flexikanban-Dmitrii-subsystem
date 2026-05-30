@@ -1,0 +1,8 @@
+flask
+requests
+docker
+markdown
+pygments
+watchdog
+psycopg[binary]
+redis

@@ -1,0 +1,7 @@
+.modalContent {
+    gap: 16px !important;
+}
+
+.description:global(.MuiTypography-root) {
+    color: var(--text-color);
+}

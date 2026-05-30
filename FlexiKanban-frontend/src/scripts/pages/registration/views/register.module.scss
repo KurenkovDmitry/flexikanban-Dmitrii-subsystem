@@ -1,0 +1,21 @@
+.consent-text {
+  margin-top: 1rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-color);
+  opacity: 0.7;
+  text-align: center;
+}
+
+.consent-link {
+  color: var(--accent-color);
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: var(--hover-color);
+    text-decoration: underline;
+  }
+}

@@ -1,0 +1,101 @@
+@startuml FlexiKanban CD Full Deploy Sequence
+title FlexiKanban CD - полный production deploy
+
+autonumber
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #2f3a4a
+  ActorBorderColor #2f3a4a
+  ParticipantBorderColor #2f3a4a
+  LifeLineBorderColor #8a94a6
+  LifeLineBackgroundColor #f7f9fc
+  BoxBorderColor #8a94a6
+  BoxBackgroundColor #f7f9fc
+  GroupBorderColor #6b7280
+  GroupBackgroundColor #ffffff
+}
+skinparam maxMessageSize 170
+
+participant "Deploy workflow\nmode: full" as Deploy
+participant "deploy-release\nfull stack" as Full
+participant "SSH server\ncurrent + releases" as Server
+participant "Docker Compose\nmain stack" as Compose
+database "Docker volumes\nservice DB data" as Volumes
+participant "Nginx\nflexikanban.conf" as Nginx
+participant "Monitoring\nLoki/Promtail/Grafana/Prometheus" as Monitoring
+
+== Full deploy ==
+
+Deploy -> Full: Запускает `deploy-release`
+Full -> Server: По SSH деплоит и перезапускает Docker-стек
+Server -> Server: Проверяет, что каталог релиза существует
+Server -> Server: Копирует `SHARED_DIR/.env`\nв `.env` релиза
+Server -> Server: Копирует необязательные офлайн-образы\nиз `shared/offline-images`
+Server -> Server: Выполняет `chmod +x ./scripts/*.sh`
+Server -> Compose: Проверяет наличие внешней сети `monitoring-net`
+Server -> Compose: Готовит список томов БД:\nuser, project, notification,\nmoderation, admin-panel, legacy db
+Server -> Compose: Объявляет вспомогательную функцию резервного копирования\nчерез `alpine:3.20` tar.gz на каждый том
+Server -> Compose: Объявляет вспомогательный сброс admin-panel DB\nтолько при повреждении данных\nи разрешенном `reset-admin-panel-db`
+Server -> Compose: Объявляет compose_down_project\nи принудительную очистку оставшихся контейнеров
+Server -> Compose: Объявляет очистку фиксированных портов хоста\nдля каждого опубликованного порта стека
+Server -> Server: Читает OLD_RELEASE из симлинка `current`
+Server -> Compose: Останавливает устаревшие проекты релизов\nкроме OLD_PROJECT и RELEASE_NAME
+Server -> Compose: Удаляет пустые устаревшие admin-сети\n`release_*_admin-panel-net`
+Server -> Compose: Проверяет наличие внутренней сети `admin-panel-net`
+Server -> Nginx: Готовит вспомогательную функцию: копирует текущий шаблон nginx,\nставит `server_name` из `.env`,\nзапускает `nginx -t`, включает и рестартует nginx
+Server -> Compose: Валидирует основной compose config\nс profile admin
+Server -> Compose: Валидирует compose config мониторинга
+Server -> Compose: Загружает офлайн-образы, если они есть
+Server -> Compose: Требует наличие bitnami/kafka:3.7\nи bitnami/zookeeper:3.9
+Server -> Compose: Проверяет базовые образы Docker Hub\nс повторными попытками и резервным зеркалом:\ngolang, debian, redis
+Server -> Compose: Собирает все образы релиза\nдо переключения `current`
+
+opt старый релиз существует
+  Server -> Volumes: Делает резервные копии томов БД, если BACKUP_DB=true
+  Server -> Compose: Останавливает старый compose-проект\nи удаляет осиротевшие и оставшиеся контейнеры
+end
+
+opt rebuild_db == true
+  Server -> Volumes: Удаляет тома БД сервисов\nперед стартом нового стека
+end
+
+Server -> Compose: Освобождает фиксированные порты хоста,\nкоторые могут конфликтовать с новым релизом
+Server -> Server: Переключает симлинк `current`\nна путь нового релиза
+Server -> Nginx: Применяет nginx config из нового `current`
+Server -> Monitoring: `docker compose -p monitoring up -d --remove-orphans`
+
+alt стек мониторинга упал
+  Monitoring --> Server: Возвращает ошибку
+  Server -> Monitoring: Собирает ps/exited/logs для\nloki, promtail, grafana,\nprometheus, victoriametrics
+  Server --> Full: Завершает deploy-release ошибкой
+else стек мониторинга стартовал
+  Server -> Compose: Экспортирует продовые профили мониторинга\nдля user/email-сервисов
+  Server -> Compose: Экспортирует MODERATION_SERVICE_REPLICAS\nпо умолчанию 3
+  loop попытки compose up 1..3
+    Server -> Compose: `docker compose -p RELEASE_NAME\n--profile admin up -d --no-build\n--remove-orphans --scale moderation-service=N`
+    alt compose up упал и обнаружено повреждение admin-panel DB
+      Server -> Volumes: Сбрасывает том admin-panel DB\nтолько если флаг разрешает
+    else compose up упал
+      Server -> Server: Ждет паузу между попытками\nи повторяет запуск
+    else compose up прошел
+      Server -> Compose: Ждет admin-panel healthcheck\nдо 18 попыток
+    end
+  end
+
+  alt compose up и admin-panel health успешны
+    Server -> Compose: `docker image prune -f`
+    Server -> Server: Оставляет последние 3 релиза\nи удаляет более старые каталоги релизов
+    Full --> Deploy: Возвращает успех
+  else startup или health validation упали
+    Server -> Compose: Собирает диагностику:\n`docker ps`, compose ps,\nзавершившиеся контейнеры, логи сервисов,\nлоги мониторинга
+    Server -> Compose: Останавливает упавший проект релиза
+    opt OLD_RELEASE доступен
+      Server -> Server: Переключает `current` обратно\nна старый релиз
+      Server -> Nginx: Повторно применяет nginx config
+      Server -> Compose: Поднимает старый compose-проект
+    end
+    Full --> Deploy: Возвращает ошибку
+  end
+end
+
+@enduml

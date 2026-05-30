@@ -1,0 +1,38 @@
+@use '../../../styles/abstracts/variables' as *;
+
+.ui-status {
+  padding: 0.85rem 1rem;
+  border-radius: $radius-md;
+  border: 1px solid transparent;
+  font-size: 0.92rem;
+  line-height: 1.5;
+
+  &--muted {
+    background: rgba(var(--color-text-rgb), 0.05);
+    color: $color-text-muted;
+  }
+
+  &--info {
+    background: rgba(var(--color-accent-rgb), 0.1);
+    border-color: rgba(var(--color-accent-rgb), 0.16);
+    color: $color-accent;
+  }
+
+  &--warning {
+    background: rgba(var(--color-warning-rgb), 0.14);
+    border-color: rgba(var(--color-warning-rgb), 0.18);
+    color: $color-warning-strong;
+  }
+
+  &--danger {
+    background: rgba(var(--color-danger-rgb), 0.12);
+    border-color: rgba(var(--color-danger-rgb), 0.16);
+    color: $color-danger;
+  }
+
+  &--success {
+    background: rgba(var(--color-success-rgb), 0.12);
+    border-color: rgba(var(--color-success-rgb), 0.16);
+    color: $color-success;
+  }
+}

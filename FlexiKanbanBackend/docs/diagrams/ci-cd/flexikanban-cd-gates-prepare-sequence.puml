@@ -1,0 +1,99 @@
+@startuml FlexiKanban CD Gates Prepare Sequence
+title FlexiKanban CD - security gates и prepare-release
+
+autonumber
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #2f3a4a
+  ActorBorderColor #2f3a4a
+  ParticipantBorderColor #2f3a4a
+  LifeLineBorderColor #8a94a6
+  LifeLineBackgroundColor #f7f9fc
+  BoxBorderColor #8a94a6
+  BoxBackgroundColor #f7f9fc
+  GroupBorderColor #6b7280
+  GroupBackgroundColor #ffffff
+}
+skinparam maxMessageSize 170
+
+actor "Разработчик" as Dev
+participant "GitHub\nworkflow_run / workflow_dispatch" as GitHub
+database "Repository\nFlexiKanbanBackend" as Repo
+participant "Deploy workflow\nconcurrency: deploy-main" as Deploy
+participant "production environment\napproval gate" as Env
+participant "security-gates\ncontext + secrets + SSH" as Gates
+participant "GitHub API\ncommit metadata" as GHAPI
+participant "prepare-release\ncheckout + SCP" as Prep
+participant "SSH server\n/home/flexikanban/flexikanban-backend" as Server
+participant "Docker Compose\nrelease projects" as Compose
+
+== Запуск CD ==
+
+alt автоматический деплой после CI
+  GitHub -> Deploy: Передает `workflow_run` для `CI Baseline`\nветка main, тип completed
+  Deploy -> Deploy: Продолжает только если\nworkflow_run.conclusion == success
+else ручной деплой
+  Dev -> GitHub: Запускает `Deploy Production`\nс параметрами: ref, deploy_mode,\nbackend_service(s), rebuild_db, backup_db
+  GitHub -> Deploy: Передает `workflow_dispatch`
+end
+
+Deploy -> Deploy: Применяет права `contents: read`
+Deploy -> Deploy: Применяет группу параллельности `deploy-main`\nбез отмены активного деплоя
+Deploy -> Env: Запрашивает подтверждение для окружения `production`
+Env --> Gates: Обязательный рецензент подтверждает деплой
+Deploy -> Gates: Запускает проверку `security-gates`
+
+alt контекст автоматического workflow_run
+  Gates -> Gates: deploy_ref = workflow_run.head_sha\nref_name = workflow_run.head_branch\ndeploy_mode = auto
+  Gates -> Gates: Требует исходный репозиторий == текущий репозиторий
+  Gates -> Gates: Требует исходное событие == push
+  Gates -> Gates: Требует ветка == main
+else контекст ручного workflow_dispatch
+  Gates -> Gates: deploy_ref = input.ref\nref_name = input.ref\ndeploy_mode = input.deploy_mode
+  Gates -> Gates: Требует ref == main
+  Gates -> Gates: Требует `github.ref_protected == true`
+end
+
+alt deploy_mode == auto
+  Gates -> GHAPI: Запрашивает коммит по deploy_ref
+  GHAPI --> Gates: Возвращает сообщение коммита
+  Gates -> Gates: Нормализует сообщение коммита и имя ref
+  Gates -> Gates: Разбирает теги:\n`[deploy:full]`, `[deploy:SERVICE]`,\nнесколько тегов сервисов,\n`[deploy:all-backend]`
+  alt найдены service-теги
+    Gates -> Gates: deploy_mode = backend-service\nbackend_services = разобранный разрешенный список
+  else найден full-тег или тегов нет
+    Gates -> Gates: deploy_mode = full
+  end
+end
+
+alt deploy_mode == backend-service
+  Gates -> Gates: Валидирует выбранные сервисы по разрешенному списку:\nadmin-panel, user-service, project-service,\nchat-service, email-service, email-sender,\nnotification-service, moderation-service
+  Gates -> Gates: Удаляет дубли из списка сервисов
+  Gates -> Gates: Принудительно выставляет rebuild_db=false\nи backup_db=false
+else deploy_mode == full
+  Gates -> Gates: Очищает список backend-сервисов
+else неподдерживаемый режим
+  Gates -> GitHub: Завершает проверку `security-gates` ошибкой
+end
+
+Gates -> Gates: Проверяет обязательные секреты:\nSERVER_HOST, SERVER_USER, SSH_KEY,\nSERVER_FINGERPRINT
+Gates -> Server: Выполняет `ssh-keyscan` rsa/ecdsa/ed25519 на порту 22
+Server --> Gates: Возвращает описания SSH-ключа хоста
+Gates -> Gates: Парсит SHA256-отпечатки
+Gates -> Gates: Требует ровно один найденный отпечаток\nи точное совпадение с SERVER_FINGERPRINT
+Gates --> Deploy: Передает выходные данные deploy_ref, mode,\nbackend_services, rebuild_db, backup_db
+
+== Подготовка релиза ==
+
+Deploy -> Prep: Запускает подготовку релиза
+Prep -> Repo: Забирает deploy_ref\nfetch-depth=1\npersist-credentials=false
+Prep -> Prep: Читает заголовок последнего коммита и имя ref
+Prep -> Prep: Определяет флаги:\n`rebuild-db` -> rebuild_db=true\n`reset-admin-panel-db` -> reset_admin_panel_db=true
+Prep -> Server: По SSH создает каталоги releases и shared
+Prep -> Server: По SSH определяет активный релиз\nиз симлинка `current`
+Prep -> Compose: Удаляет устаревшие compose-контейнеры\nдля `current` или `release_*`,\nкроме активного проекта и нового релиза
+Prep -> Server: Копирует репозиторий по SCP в\n`releases/RELEASE_NAME`
+Prep -> Server: Исключает `.git`, `.github`, `.idea`, `.env`,\n`node_modules`, `__pycache__`
+Prep --> Deploy: Релиз-каталог подготовлен
+
+@enduml

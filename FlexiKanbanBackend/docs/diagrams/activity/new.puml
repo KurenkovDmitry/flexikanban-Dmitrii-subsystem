@@ -1,0 +1,474 @@
+@startuml
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 16
+skinparam dpi 180
+skinparam ArrowColor black
+skinparam ArrowThickness 1.4
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityStartColor white
+skinparam ActivityEndColor black
+skinparam PartitionBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam SwimlaneBorderColor black
+skinparam SwimlaneTitleBackgroundColor white
+skinparam TitleFontStyle italic
+skinparam TitleFontSize 20
+
+title Работа пользователя: учетная запись, проекты, доски и модерация контента
+
+|Пользователь|
+start
+:Открывает веб-приложение;
+:Выбирает действие:
+регистрация, вход, профиль,
+проект, доска или файл;
+
+|Фронтенд|
+:Формирует запрос
+и прикладывает access token;
+
+|user-service|
+if (Запрос по учетной записи?) then (Да)
+  :Проверка формы, пароля,
+  JWT или refresh-сессии;
+
+  if (Регистрация или восстановление?) then (Да)
+    :Создание токена подтверждения
+    или нового пароля;
+
+    |email-service|
+    :Проверка структуры письма;
+    :Постановка письма
+    в email-priority;
+
+    |email-sender|
+    :Получение сообщения
+    из email-priority;
+    :Отправка письма через SMTP;
+
+    |user-service|
+  endif
+
+  :Создание или изменение
+  учетной записи, профиля,
+  safe mode или сессии;
+
+  if (Данные пользователя изменены?) then (Да)
+    :Запись события
+    в outbox;
+    :Отправка сообщения
+    в user-sync;
+
+    |project-service|
+    :Обновление локальных
+    данных пользователя;
+    :Отправка подтверждения
+    обработки user-sync;
+
+    |user-service|
+    :Закрытие outbox-события;
+  endif
+
+  |Фронтенд|
+  :Получение профиля,
+  токена или ошибки;
+
+  |Пользователь|
+  :Видит результат операции;
+
+else (Нет)
+
+  |project-service|
+  :Проверка JWT, session_id,
+  safe mode и прав доступа;
+
+  if (Доступ разрешен?) then (Да)
+    :Создание, изменение,
+    удаление или чтение
+    проекта, доски, колонки,
+    задачи или файла;
+
+    if (Это приглашение?) then (Да)
+      :Создание приглашения,
+      токена и прав доступа;
+
+      |email-sender|
+      :Получение письма
+      из email-proto;
+      :Отправка приглашения
+      через SMTP;
+
+      |project-service|
+    endif
+
+    if (Есть текст или изображение\nдля проверки?) then (Да)
+      :Постановка задания
+      в moderation-project-jobs;
+
+      |moderation-service|
+      :Получение задания
+      проверки контента;
+
+      if (Контент является изображением?) then (Да)
+        :Проверка хэша,
+        похожести и признака
+        необходимости размытия;
+      else (Нет)
+        :Нормализация текста
+        и поиск запрещенных
+        или подозрительных фрагментов;
+      endif
+
+      :Сохранение состояния
+      модерации;
+      :Отправка результата
+      в moderation-project-results;
+
+      |project-service|
+      :Применение результата:
+      очищенный текст,
+      статус ожидания,
+      needs_blur;
+    endif
+
+    |Фронтенд|
+    :Отображение актуального
+    состояния проекта или доски;
+
+    |Пользователь|
+    :Видит результат работы;
+
+  else (Нет)
+    |Фронтенд|
+    :Показать ошибку доступа;
+
+    |Пользователь|
+    :Видит отказ доступа;
+  endif
+endif
+
+stop
+@enduml
+
+
+@startuml
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 16
+skinparam dpi 180
+skinparam ArrowColor black
+skinparam ArrowThickness 1.4
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityStartColor white
+skinparam ActivityEndColor black
+skinparam PartitionBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam SwimlaneBorderColor black
+skinparam SwimlaneTitleBackgroundColor white
+skinparam TitleFontStyle italic
+skinparam TitleFontSize 20
+
+title Работа уведомлений: настройка сетки, получение кандидатов и отправка писем
+
+|Пользователь|
+start
+:Открывает настройки
+уведомлений;
+
+|Фронтенд|
+:Передает настройки
+уведомлений пользователя;
+
+|notification-service|
+:Проверяет пользователя
+через user-service SSO;
+:Сохраняет согласие,
+часовой пояс, сетку доставки
+и настройки по областям;
+
+|Фронтенд|
+:Показывает сохраненные
+настройки уведомлений;
+
+|Планировщик|
+:Наступает интервал
+сканирования уведомлений
+по умолчанию 60 минут;
+
+|notification-service|
+:Загружает сетку доставки
+и историю отправленных слотов;
+:Запрашивает кандидатов
+уведомлений у project-service;
+
+|project-service|
+:Формирует данные
+незакрытых задач,
+сроков и исполнителей;
+
+|notification-service|
+:Применяет согласие,
+настройки областей,
+часовой пояс и правило
+уведомить заранее;
+
+if (Письмо уже отправлялось\nв этот слот?) then (Да)
+  :Пропустить задачу;
+else (Нет)
+  :Сформировать письмо
+  по шаблону;
+  :Поставить письмо
+  в email-proto;
+
+  |email-sender|
+  :Получить сообщение
+  из email-proto;
+  :Выбрать SMTP-аккаунт
+  для системного потока;
+  :Отправить письмо;
+
+  |notification-service|
+  :Отметить отправленный
+  слот в БД уведомлений;
+endif
+
+stop
+@enduml
+
+
+@startuml
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 16
+skinparam dpi 180
+skinparam ArrowColor black
+skinparam ArrowThickness 1.4
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityStartColor white
+skinparam ActivityEndColor black
+skinparam PartitionBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam SwimlaneBorderColor black
+skinparam SwimlaneTitleBackgroundColor white
+skinparam TitleFontStyle italic
+skinparam TitleFontSize 20
+
+title Работа администратора: управление пользователями, модерацией, уведомлениями и рассылками
+
+|Оператор|
+start
+:Открывает административную
+панель;
+
+|Админ-панель|
+:Проверяет сессию оператора;
+
+|user-service|
+:Проверяет вход оператора,
+роль admin/owner
+и служебную подпись;
+
+|Админ-панель|
+if (Доступ разрешен?) then (Да)
+  :Показывает разделы
+  администрирования;
+
+  if (Выбран раздел?) then (Пользователи)
+    |user-service|
+    :Управление ролями,
+    SSO-клиентами,
+    контекстом пользователя
+    и impersonation token;
+
+    |Админ-панель|
+    :Показать результат
+    операции;
+
+  elseif (Модерация)
+    |moderation-service|
+    :Изменение словаря,
+    хэшей изображений
+    или просмотр состояний;
+
+    if (Правила изменены?) then (Да)
+      :Запланировать повторную
+      проверку сохраненных
+      состояний;
+    endif
+
+    |Админ-панель|
+    :Показать состояние
+    модерации;
+
+  elseif (Уведомления)
+    |notification-service|
+    :Настройка сетки доставки,
+    создание служебного
+    уведомления или запуск
+    рассылки;
+
+    if (Нужно отправить письма?) then (Да)
+      :Постановка писем
+      в email-proto;
+
+      |email-sender|
+      :Отправка писем
+      через SMTP;
+    endif
+
+    |Админ-панель|
+    :Показать отчет
+    о выполнении;
+
+  elseif (Почта)
+    |email-service|
+    :Проверка прав API
+    и структуры письма;
+    :Постановка письма
+    в email-priority;
+
+    |email-sender|
+    :Отправка приоритетного
+    письма через SMTP;
+
+    |Админ-панель|
+    :Показать результат
+    постановки письма;
+
+  else (Журналы и документация)
+    |Админ-панель|
+    :Загрузка журналов,
+    метрик, Swagger
+    и внутренней документации;
+    :Отображение сведений
+    оператору;
+  endif
+
+else (Нет)
+  :Показывает отказ доступа;
+endif
+
+stop
+@enduml
+
+
+@startuml
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 16
+skinparam dpi 180
+skinparam ArrowColor black
+skinparam ArrowThickness 1.4
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityStartColor white
+skinparam ActivityEndColor black
+skinparam PartitionBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam SwimlaneBorderColor black
+skinparam SwimlaneTitleBackgroundColor white
+skinparam TitleFontStyle italic
+skinparam TitleFontSize 20
+
+title Отправка почтовых сообщений: email-service и email-sender
+
+|Сервис-инициатор|
+start
+:Формирует запрос
+на отправку письма;
+
+if (Источник письма?) then (Админка или user-service)
+  |email-service|
+  :Получить запрос
+  на отправку письма;
+
+  if (Запрос ручной?) then (Да)
+    :Проверить JWT
+    и роль admin/owner;
+  endif
+
+  :Проверить получателя,
+  тему, тело, длины полей
+  и формат email;
+
+  if (Письмо корректно?) then (Да)
+    :Поставить письмо
+    в email-priority;
+  else (Нет)
+    :Вернуть ошибку
+    валидации;
+  endif
+
+else (project-service или notification-service)
+  :Поставить системное письмо
+  в email-proto;
+endif
+
+if (Письмо поставлено в очередь?) then (Да)
+  |email-sender|
+  if (Очередь?) then (email-priority)
+    :Получить JSON-сообщение
+    из email-priority;
+    :Выбрать SMTP-аккаунт
+    приоритетного потока;
+  else (email-proto)
+    :Получить Protobuf-сообщение
+    из email-proto;
+    :Выбрать SMTP-аккаунт
+    системного потока;
+  endif
+
+  :Сформировать MIME-письмо;
+  :Отправить письмо через SMTP;
+
+  if (Отправка успешна?) then (Да)
+    :Подтвердить сообщение
+    очереди и записать метрики;
+  else (Нет)
+    if (Есть резервный SMTP?) then (Да)
+      :Повторить отправку
+      через резервный аккаунт;
+
+      if (Отправка успешна?) then (Да)
+        :Подтвердить сообщение
+        очереди и записать метрики;
+      else (Нет)
+        :Не подтверждать сообщение,
+        оставить для повторной
+        обработки;
+      endif
+
+    else (Нет)
+      :Не подтверждать сообщение,
+      оставить для повторной
+      обработки;
+    endif
+  endif
+
+else (Нет)
+  :Завершить обработку
+  без отправки письма;
+endif
+
+stop
+@enduml

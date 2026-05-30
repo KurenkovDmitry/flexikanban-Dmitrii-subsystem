@@ -1,0 +1,22 @@
+@startuml FlexiKanban Context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+Person(user, "Пользователь", "Работает с досками, чатом, уведомлениями")
+System(flexi, "FlexiKanban Backend", "Набор сервисов: пользователи, проекты, чат, уведомления, ML-сплиттер")
+
+System_Ext(kafka, "Kafka брокеры", "event streaming", "Транспорт событий (email, sync, чат)")
+System_Ext(postgres, "PostgreSQL кластеры", "БД", "Хранение пользователей, проектов и датасетов сплиттера")
+System_Ext(cassandra, "Cassandra", "Хранилище", "История чатов")
+System_Ext(smtp, "SMTP провайдеры", "SMTP", "Отправка писем email-sender'ом")
+System_Ext(telegram, "Telegram API", "HTTP", "Доставка уведомлений")
+System_Ext(vk, "VK API", "HTTP", "Доставка уведомлений")
+
+Rel(user, flexi, "Использует REST/gRPC API")
+Rel(flexi, kafka, "Публикует/читает события")
+Rel(flexi, postgres, "Хранит доменные данные")
+Rel(flexi, cassandra, "Хранит историю чатов")
+Rel(flexi, smtp, "Отправляет письма через Kafka/email-sender")
+Rel(flexi, telegram, "Передает уведомления")
+Rel(flexi, vk, "Передает уведомления")
+
+@enduml

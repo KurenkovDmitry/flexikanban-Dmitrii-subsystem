@@ -1,0 +1,14 @@
+Hello,
+
+Here is your scheduled FlexiKanban reminder for {{ generated_at }}.
+
+{% for task in tasks -%}
+- {{ task.task_title }}
+  Project: {{ task.project_title }}
+  Board: {{ task.board_title }}{% if task.column_title %}
+  Column: {{ task.column_title }}{% endif %}
+  Due: {{ task.due_at_local }}
+  Link: {{ task.task_url }}
+
+{% endfor -%}
+If you no longer want these emails, disable notifications in your profile settings.

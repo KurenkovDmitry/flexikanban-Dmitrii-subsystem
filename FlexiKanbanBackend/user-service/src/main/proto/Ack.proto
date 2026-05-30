@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+option java_package = "com.flexikanban.userservice.proto";
+option java_multiple_files = true;
+
+package userSyncService;
+
+enum AckStatus {
+  ACK_STATUS_UNSPECIFIED = 0;
+  ACK_STATUS_SUCCESS = 1;
+  ACK_STATUS_FAILED = 2;
+}
+
+message Ack {
+  string eventId = 1; // id события
+  AckStatus status = 2;
+}

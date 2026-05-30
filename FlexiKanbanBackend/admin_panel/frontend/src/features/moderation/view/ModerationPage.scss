@@ -1,0 +1,126 @@
+@use '../../../shared/styles/abstracts/variables' as *;
+
+.moderation-page {
+  &__controls,
+  &__status-row {
+    display: grid;
+    gap: 1rem;
+  }
+
+  &__toggle {
+    max-width: 42rem;
+  }
+
+  &__actions {
+    gap: 0.5rem;
+  }
+
+  &__image-hint {
+    display: grid;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+  }
+
+  &__term-summary,
+  &__term-badges {
+    gap: 0.5rem;
+  }
+
+  &__term-list,
+  &__state-list {
+    display: grid;
+    gap: 1rem;
+  }
+
+  &__term-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  }
+
+  &__term-card,
+  &__state-card {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem;
+    border-radius: $radius-lg;
+    border: 1px solid rgba(var(--color-text-rgb), 0.08);
+    background: rgba(var(--color-panel-rgb), 0.74);
+    min-width: 0;
+  }
+
+  &__term-head,
+  &__state-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  &__term-copy,
+  &__state-copy {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  &__term-copy > strong,
+  &__state-copy > strong {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  &__term-meta,
+  &__state-meta {
+    color: $color-text-muted;
+    overflow-wrap: anywhere;
+  }
+
+  &__state-texts {
+    display: grid;
+    gap: 0.85rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  &__state-block {
+    display: grid;
+    gap: 0.45rem;
+    min-width: 0;
+    padding: 0.9rem;
+    border-radius: $radius-md;
+    border: 1px solid rgba(var(--color-text-rgb), 0.08);
+    background: rgba(var(--color-panel-rgb), 0.84);
+  }
+
+  &__state-label {
+    color: $color-text-muted;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__state-content {
+    margin: 0;
+    min-height: 5.5rem;
+    white-space: pre-wrap;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  &__sensitive {
+    filter: blur(6px);
+    transition: filter $duration-fast ease;
+  }
+}
+
+@media (max-width: 900px) {
+  .moderation-page {
+    &__state-texts {
+      grid-template-columns: 1fr;
+    }
+  }
+}

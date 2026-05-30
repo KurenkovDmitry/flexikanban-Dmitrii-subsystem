@@ -1,0 +1,59 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'loki'
+    static_configs:
+      - targets: [ 'loki:3100' ]
+
+  - job_name: 'grafana'
+    metrics_path: '/grafana/metrics'
+    static_configs:
+      - targets: [ 'grafana:3000' ]
+        labels:
+          service: 'grafana'
+
+  - job_name: 'email-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['email-service:8081']
+        labels:
+          service: 'email-service'
+
+  - job_name: 'email-sender'
+    metrics_path: '/actuator/prometheus'
+    fallback_scrape_protocol: PrometheusText0.0.4
+    static_configs:
+      - targets: [ 'email-sender:8080' ]
+        labels:
+          service: 'email-sender'
+
+  - job_name: 'user-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['user-service:8080']
+        labels:
+          service: 'user-service'
+
+  - job_name: 'project-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['project-service:8082']
+        labels:
+          service: 'project-service'
+
+  - job_name: 'chat-service'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['chat-service:8086']
+        labels:
+          service: 'chat-service'
+
+# Отправка метрик в VictoriaMetrics
+remote_write:
+  - url: http://victoriametrics:8428/api/v1/write

@@ -1,0 +1,5 @@
+ALTER TABLE project
+ADD COLUMN IF NOT EXISTS avatar_path TEXT;
+
+ALTER TABLE project
+ADD COLUMN IF NOT EXISTS avatar_file_type TEXT;

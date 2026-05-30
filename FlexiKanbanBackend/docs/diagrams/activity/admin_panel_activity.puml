@@ -1,0 +1,61 @@
+@startuml
+' A6. Компактная диаграмма деятельности admin-panel в стиле дорожек.
+
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 14
+skinparam dpi 180
+skinparam monochrome true
+skinparam ArrowColor black
+skinparam ArrowThickness 1.2
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityStartColor white
+skinparam ActivityEndColor black
+skinparam SwimlaneBorderColor black
+skinparam SwimlaneTitleBackgroundColor white
+skinparam TitleFontStyle italic
+skinparam TitleFontSize 18
+
+title Работа оператора в административной панели
+
+|Оператор|
+start
+:Открытие\nадмин-панели;
+
+|Фронтенд админки|
+:Отправка данных\nдля входа;
+
+|Бэкенд админки|
+:Проверка сессии,\nSSO или owner-доступа;
+if (Доступ разрешен?) then (Да)
+  |Фронтенд админки|
+  :Показ разделов\nуправления;
+  |Оператор|
+  :Выбор раздела;
+  |Бэкенд админки|
+  if (Раздел?) then (Пользователи)
+    :Управление ролями\nи доступом;
+  elseif (Модерация)
+    :Управление правилами\nмодерации;
+  elseif (Уведомления)
+    :Настройка сетки\nи рассылок;
+  else (Журналы)
+    :Получение логов,\nметрик и документации;
+  endif
+  :Возврат результата\nоперации;
+else (Нет)
+  :Возврат отказа\nв доступе;
+endif
+
+|Фронтенд админки|
+:Показ результата\nоператору;
+
+|Оператор|
+:Получение отчета\nили ошибки;
+stop
+@enduml

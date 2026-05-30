@@ -1,0 +1,161 @@
+@startuml
+' Граф состояний интерфейса пользовательской части подсистемы.
+' На схеме показаны только страницы, формы, модальные и системные окна.
+
+skinparam backgroundColor white
+skinparam handwritten true
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 15
+skinparam dpi 180
+skinparam monochrome true
+skinparam ArrowColor black
+skinparam ArrowThickness 1.1
+skinparam nodesep 38
+skinparam ranksep 30
+skinparam state {
+  BackgroundColor white
+  BorderColor black
+  FontColor black
+}
+
+hide empty description
+left to right direction
+
+title Граф состояний интерфейса пользовательской части подсистемы
+
+state "Лендинг" as landing
+state "Форма входа" as login
+state "Форма\nрегистрации" as register
+state "Экран\n«Проверьте почту»" as check_email
+state "Страница\nподтверждения email" as email_confirm
+state "Форма\nвосстановления доступа" as forgot
+state "Форма\nнового пароля" as reset
+
+state "Страница\nпроектов" as projects
+state "Страница\nпрофиля" as profile
+state "Модальное окно\nпроекта" as project_modal
+state "Модальное окно\nприглашения участника" as invite_modal
+state "Страница\nпроекта" as project_page
+state "Модальное окно\nдоски" as board_modal
+state "Страница\nдоски" as board_page
+
+state "Панель чата /\nформа контента" as content_form
+state "Системное окно\nвыбора файла" as file_picker
+state "Сообщение\nна модерации" as moderation_pending
+state "Контент\nопубликован" as content_public
+state "Сообщение\nотклонено" as content_rejected
+
+state "Toast-\nуведомление" as toast
+state "Модальное окно\nсообщений" as dm_modal
+state "Завершение\nсеанса" as logout
+
+[*] --> landing
+
+landing --> login : C1
+login --> projects : C2
+login --> login : C3
+login --> register : C4
+register --> check_email : C5
+check_email --> email_confirm : C6
+email_confirm --> login : C7
+
+login --> forgot : C8
+forgot --> check_email : C9
+check_email --> reset : C10
+reset --> login : C11
+
+projects --> profile : C12
+profile --> projects : C13
+profile --> file_picker : C14
+file_picker --> profile : C15
+
+projects --> project_modal : C16
+project_modal --> projects : C17
+projects --> invite_modal : C18
+invite_modal --> toast : C19
+invite_modal --> projects : C20
+
+projects --> project_page : C21
+project_page --> projects : C22
+project_page --> board_modal : C23
+board_modal --> project_page : C24
+project_page --> board_page : C25
+board_page --> project_page : C26
+
+project_page --> content_form : C27
+board_page --> content_form : C27
+content_form --> file_picker : C28
+file_picker --> content_form : C29
+content_form --> moderation_pending : C30
+moderation_pending --> content_public : C31
+moderation_pending --> content_rejected : C32
+content_public --> toast : C33
+content_rejected --> toast : C34
+
+projects --> toast : C35
+profile --> toast : C35
+project_page --> toast : C35
+board_page --> toast : C35
+toast --> projects : C36
+toast --> project_page : C36
+toast --> board_page : C36
+
+projects --> dm_modal : C37
+project_page --> dm_modal : C37
+board_page --> dm_modal : C37
+dm_modal --> projects : C38
+dm_modal --> project_page : C38
+dm_modal --> board_page : C38
+
+projects --> logout : C39
+profile --> logout : C39
+project_page --> logout : C39
+board_page --> logout : C39
+logout --> landing : C40
+
+legend right
+  <b>Переходы:</b>
+  C1 - нажать "Вход"
+  C2 - успешная авторизация
+  C3 - ошибка входа или валидации
+  C4 - открыть регистрацию
+  C5 - регистрация выполнена, письмо отправлено
+  C6 - переход по ссылке из письма
+  C7 - email подтвержден или показана ошибка, возврат ко входу
+  C8 - открыть восстановление доступа
+  C9 - отправить письмо восстановления
+  C10 - переход по ссылке сброса пароля
+  C11 - пароль изменен
+  C12 - открыть профиль
+  C13 - сохранить профиль или вернуться
+  C14 - выбрать новый аватар
+  C15 - файл выбран или отмена
+  C16 - создать, редактировать или удалить проект
+  C17 - сохранить действие с проектом или отменить
+  C18 - открыть приглашение участника
+  C19 - отправить приглашение на email, показать результат
+  C20 - закрыть приглашение
+  C21 - открыть проект
+  C22 - вернуться к проектам
+  C23 - создать, редактировать или удалить доску
+  C24 - сохранить действие с доской или отменить
+  C25 - открыть доску
+  C26 - вернуться к проекту
+  C27 - открыть чат или форму отправки контента
+  C28 - прикрепить файл
+  C29 - файл выбран или отмена
+  C30 - отправить контент
+  C31 - модерация разрешила контент
+  C32 - модерация отклонила контент
+  C33 - показать уведомление об успешной операции
+  C34 - показать уведомление об ошибке модерации
+  C35 - системное уведомление о действии пользователя
+  C36 - закрыть toast или авто-скрытие
+  C37 - открыть личные сообщения
+  C38 - закрыть личные сообщения
+  C39 - нажать "Выход"
+  C40 - сеанс завершен
+endlegend
+
+@enduml

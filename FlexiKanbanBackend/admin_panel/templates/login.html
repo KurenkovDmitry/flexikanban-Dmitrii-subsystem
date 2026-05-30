@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Admin Panel • Login</title>
+    <link rel="stylesheet" href="{{ url_for('admin.static', filename='css/admin.css') }}" />
+  </head>
+  <body class="page page--login" data-theme="{{ ui_theme }}">
+    <div class="card">
+      <div class="auth-card__theme-switch">
+        <a class="auth-card__theme-link{% if ui_theme == 'legacy' %} auth-card__theme-link--active{% endif %}" href="{{ url_for('admin.login', theme='legacy') }}">Классическая</a>
+        <a class="auth-card__theme-link{% if ui_theme == 'light' %} auth-card__theme-link--active{% endif %}" href="{{ url_for('admin.login', theme='light') }}">Light</a>
+      </div>
+      <p class="auth-card__eyebrow">FlexiKanban Admin</p>
+      <h1>Админ-панель</h1>
+      <p class="auth-card__subtitle">Войдите, чтобы открыть панель управления.</p>
+      <form method="post">
+        <label for="email">Email</label>
+        <input type="text" id="email" name="email" required autocomplete="username" />
+
+        <label for="password">Пароль</label>
+        <div class="auth-card__password-field">
+          <input type="password" id="password" name="password" required minlength="8" autocomplete="current-password" />
+          <button
+            type="button"
+            class="auth-card__password-toggle"
+            data-password-target="password"
+            data-revealed="false"
+            aria-label="Показать пароль"
+            title="Показать пароль"
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M2 12C3.9 8.8 7.3 6.5 12 6.5C16.7 6.5 20.1 8.8 22 12C20.1 15.2 16.7 17.5 12 17.5C7.3 17.5 3.9 15.2 2 12Z"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7" />
+              <path
+                class="auth-card__password-toggle-line"
+                d="M5 19L19 5"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+              />
+            </svg>
+            <span class="auth-card__sr-only">Показать пароль</span>
+          </button>
+        </div>
+        {% if error %}
+        <div class="alert">{{ error }}</div>
+        {% endif %}
+        <p class="hint hint--owner-email">Owner email: <code>{{ owner_email }}</code></p>
+        <button type="submit">Войти</button>
+      </form>
+      <p class="auth-card__footer">Выбранная тема будет сохранена для следующих входов.</p>
+    </div>
+    <script>
+      try {
+        window.localStorage.setItem('fk_admin_theme', document.body.dataset.theme || 'light');
+      } catch (_error) {}
+      document.querySelectorAll('[data-password-target]').forEach((button) => {
+        const input = document.getElementById(button.getAttribute('data-password-target'));
+        if (!input) {
+          return;
+        }
+        button.addEventListener('click', () => {
+          const hidden = input.getAttribute('type') === 'password';
+          input.setAttribute('type', hidden ? 'text' : 'password');
+          button.setAttribute('aria-label', hidden ? 'Скрыть пароль' : 'Показать пароль');
+          button.setAttribute('title', hidden ? 'Скрыть пароль' : 'Показать пароль');
+          button.setAttribute('data-revealed', hidden ? 'true' : 'false');
+        });
+      });
+    </script>
+  </body>
+</html>

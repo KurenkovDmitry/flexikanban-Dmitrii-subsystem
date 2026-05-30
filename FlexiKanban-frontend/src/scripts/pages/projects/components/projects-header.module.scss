@@ -1,0 +1,186 @@
+.header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 32px;
+}
+
+.title:global(.MuiTypography-root) {
+    margin-bottom: 0;
+    font-weight: 800;
+    white-space: nowrap;
+    background: var(--title-gradient);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.titlePending {
+    opacity: 0;
+}
+
+.titleAnimate {
+    opacity: 1;
+    will-change: opacity, transform;
+    animation: projectsTitleFadeIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.controls {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    background: var(--cta-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+    backdrop-filter: blur(16px);
+    flex-grow: 1;
+}
+
+.searchInput {
+    flex-grow: 1;
+    width: 100%;
+    min-width: 0;
+}
+
+.searchInput :global(.MuiFormControl-root),
+.searchInput :global(.MuiAutocomplete-inputRoot) {
+    width: 100%;
+    min-width: 0;
+}
+
+.searchInput :global(.MuiAutocomplete-endAdornment) {
+    right: 10px;
+}
+
+.searchInput :global(.MuiOutlinedInput-root) {
+    border-radius: 12px !important;
+}
+
+.searchInput :global(.MuiOutlinedInput-root fieldset) {
+    border-width: 2px;
+    border-color: var(--secondary-color);
+    border-radius: 12px;
+    transition: border-color 0.2s;
+}
+
+.searchInput :global(.MuiOutlinedInput-root:hover fieldset),
+.searchInput :global(.MuiOutlinedInput-root.Mui-focused fieldset) {
+    border-color: var(--accent-color);
+}
+
+.searchInput :global(.MuiInputBase-input) {
+    box-sizing: border-box;
+    height: 42px;
+    color: var(--text-color);
+    padding-bottom: 0;
+}
+
+.sortButton:global(.MuiButtonBase-root) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 54px;
+    height: 54px;
+    padding: 0 16px;
+    overflow: hidden;
+    color: var(--text-color);
+    background: transparent;
+    border: 2px solid var(--secondary-color);
+    border-radius: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.sortButton:hover {
+    border-color: var(--accent-color);
+    background: var(--accent-surface-hover);
+}
+
+.sortButtonActive:global(.MuiButtonBase-root) {
+    color: var(--text-white);
+    background-color: var(--accent-color);
+    border-color: var(--accent-color);
+}
+
+.sortButtonActive:hover {
+    background-color: var(--accent-color);
+}
+
+.sortLabel {
+    overflow: hidden;
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+@keyframes projectsTitleFadeIn {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, -10px, 0);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@media (min-width: 600px) {
+    .header {
+        flex-direction: row;
+    }
+
+    .controls {
+        width: auto;
+        min-width: 450px;
+        flex-grow: 0;
+    }
+}
+
+@media (max-width: 599px) {
+    .header {
+        align-items: center;
+        margin-bottom: 24px;
+    }
+
+    .title:global(.MuiTypography-root) {
+        font-size: 2rem !important;
+        text-align: center;
+        white-space: normal;
+    }
+
+    .controls {
+        justify-content: center;
+        width: min(100%, 36rem);
+        gap: 10px;
+        padding: 10px;
+        margin-inline: auto;
+        border-radius: 20px;
+    }
+
+    .sortButton:global(.MuiButtonBase-root) {
+        min-width: 50px;
+        height: 50px;
+        padding: 0 12px;
+        flex-shrink: 0;
+    }
+}
+
+@media (max-width: 420px) {
+    .controls {
+        width: 100%;
+        gap: 8px;
+    }
+
+    .sortLabel {
+        display: none;
+    }
+}

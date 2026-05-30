@@ -1,0 +1,43 @@
+@startuml FlexiKanban user-service Components
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Person(user, "Клиент", "Веб/мобильный пользователь")
+
+Container_Boundary(userSvc, "user-service (Spring Boot)") {
+    Component(restApi, "REST API", "Spring MVC", "AuthController, UserController, ProfileController, AvatarController, InternalController")
+    Component(grpcApi, "gRPC API", "grpc-spring-boot-starter", "UserSyncGrpcService (syncUsers)")
+    Component(security, "Security/JWT", "Spring Security", "SecurityConfig, JwtAuthenticationFilterRS, JwtTokenProviderRS, CookieUtil")
+    Component(userLogic, "User Logic", "Service layer", "UserService, ProfileService, PasswordService, RefreshTokenService, AvatarStorageService")
+    Component(outbox, "OutboxService", "Service", "Запись outbox-событий (payload_before/after) и rollback")
+    Component(outboxProc, "OutboxProcessor", "@Scheduled (5s)", "Берет PENDING и переводит события в PROCESSING/FAILED")
+    Component(kafkaIo, "Kafka IO", "KafkaPublisher + KafkaResponseConsumer", "Transactional publish в user-sync-topic + чтение ack")
+    Component(emailClient, "EmailServiceClient", "gRPC client", "Отправка регистрационных/восстановительных писем через email-service")
+    Component(repos, "JPA Repositories", "Spring Data", "AppUser, Who, User, Roles, DataSecret, ConfirmationToken, RefreshToken, Outbox")
+}
+
+ContainerDb(usersDb, "PostgreSQL (users)", "PostgreSQL", "Пользователи, роли, refresh-токены, outbox события")
+Container_Ext(kafkaSync, "Kafka (user-sync)", "Kafka", "user-sync-topic, user-sync-response-topic")
+Container_Ext(emailSvc, "email-service", "gRPC/REST", "Получает запросы на отправку email")
+Container_Ext(projectSvc, "project-service", "Go", "Читает user-sync-topic, пишет user-sync-response-topic (acks); может синхронизироваться по gRPC")
+
+Rel(user, restApi, "HTTP JSON")
+Rel(restApi, security, "Проверка токенов/доступа")
+Rel(restApi, userLogic, "Вызывает бизнес-логику")
+Rel(restApi, repos, "Internal API: запросы по email/маркетингу", "WhoRepository")
+Rel(grpcApi, repos, "Читает пользователей для syncUsers", "AppUserRepository")
+Rel(userLogic, emailClient, "SendEmail", "gRPC")
+Rel(userLogic, outbox, "Создает outbox события")
+Rel(userLogic, repos, "CRUD", "JPA")
+Rel(outboxProc, repos, "Берет PENDING", "OutboxRepository (JPA)")
+Rel(outboxProc, outbox, "Rollback/статус")
+Rel(outboxProc, kafkaIo, "Публикует user-sync")
+Rel(kafkaIo, outbox, "Rollback по FAILED ack")
+Rel(kafkaIo, repos, "Поиск/удаление событий", "OutboxRepository")
+Rel(repos, usersDb, "CRUD", "JPA")
+Rel(kafkaIo, kafkaSync, "Kafka produce/consume")
+Rel(kafkaSync, projectSvc, "user-sync-topic consumer")
+Rel(projectSvc, kafkaSync, "user-sync-response-topic producer (acks)")
+Rel(projectSvc, grpcApi, "Опционально вызывает syncUsers (USER_SYNC_MODE=grpc)")
+Rel(emailClient, emailSvc, "gRPC отправка")
+
+@enduml

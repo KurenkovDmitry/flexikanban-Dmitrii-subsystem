@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Adminer Login</title>
+    <link rel="stylesheet" href="{{ url_for('admin.static', filename='css/adminer_login.css') }}" />
+  </head>
+  <body class="adminer-login-page">
+    <form id="adminer-login-form" method="post" action="{{ target_url }}" class="is-hidden">
+      <input type="hidden" name="auth[driver]" value="{{ connection.driver }}" />
+      <input type="hidden" name="auth[server]" value="{{ connection.server }}" />
+      <input type="hidden" name="auth[username]" value="{{ connection.username }}" />
+      <input type="hidden" name="auth[password]" value="{{ connection.password }}" />
+      <input type="hidden" name="auth[db]" value="{{ connection.database }}" />
+    </form>
+
+    <div class="adminer-login-card" id="fallback-card">
+      <h1>Подключение к {{ connection.name }}</h1>
+      <p>Если перенаправление не произошло автоматически, нажмите кнопку ниже.</p>
+      <button type="button" id="adminer-login-submit">Открыть Adminer</button>
+    </div>
+
+    <script type="module" src="{{ url_for('admin.static', filename='js/adminer/business/login_submit_business.js') }}"></script>
+  </body>
+</html>

@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package userSyncService;
+
+option go_package = "project-service-main/internal/sync/pb;pb";
+
+service UserSyncService {
+  // Current contract is unary and returns the whole matching snapshot in one response.
+  // Pagination or server streaming requires a coordinated protobuf + client rollout
+  // in downstream services; adding a server-only batch limit would truncate full sync.
+  rpc SyncUsers(UserSyncRequest) returns (UserSyncResponse);
+}
+
+message UserSyncRequest {
+  bool full_sync = 1;
+  string last_sync_timestamp = 2;
+}
+
+message UserSyncResponse {
+  repeated User users = 1;
+  string sync_timestamp = 2;
+}
+
+message User {
+  string id = 1;
+  string name = 2;
+  string avatar_url = 3;
+  string email = 4;
+  bool locked = 5;
+  bool enabled = 6;
+  bool ended_game = 7;
+  map<string, string> roles = 8;
+  bool safe_mode = 9;
+  bool technical_newsletter_subscribed = 10;
+}
+
+enum AckStatus {
+  ACK_STATUS_UNSPECIFIED = 0;
+  ACK_STATUS_SUCCESS = 1;
+  ACK_STATUS_FAILED = 2;
+}
+
+message Ack {
+  string eventId = 1;
+  AckStatus status = 2;
+}

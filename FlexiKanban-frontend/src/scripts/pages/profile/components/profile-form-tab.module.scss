@@ -1,0 +1,179 @@
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.statusRow {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+}
+
+.lockedChip:global(.MuiChip-root) {
+    color: var(--error-text);
+    border-color: var(--error-border);
+}
+
+.lockedChip :global(.MuiChip-icon) {
+    color: var(--error-text);
+}
+
+.avatarSection {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 8px;
+}
+
+.avatar:global(.MuiAvatar-root) {
+    width: 120px;
+    height: 120px;
+    border: 4px solid var(--card-bg);
+    box-shadow: 0 0 0 2px var(--accent-color);
+}
+
+.uploadSection {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    text-align: center;
+    border: 1px dashed var(--border-color);
+    border-radius: 8px;
+}
+
+.previewRow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+}
+
+.previewImage {
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.previewText {
+    text-align: left;
+}
+
+.previewTitle {
+    margin: 0 0 4px;
+    overflow: hidden;
+    color: var(--text-color);
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.clearSelectionButton:global(.MuiButton-root) {
+    min-width: auto;
+    margin-top: 4px;
+}
+
+.uploadActions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.removeAvatarButton:global(.MuiButton-root) {
+    color: var(--error-text) !important;
+    text-transform: none !important;
+}
+
+.removeAvatarButton:global(.MuiButton-root:hover) {
+    background-color: var(--danger-surface-subtle) !important;
+}
+
+.uploadButton:global(.MuiButton-root) {
+    color: var(--accent-color) !important;
+    border-color: var(--accent-color) !important;
+}
+
+.uploadButton:global(.MuiButton-root:hover) {
+    border-color: var(--accent-color) !important;
+    background-color: var(--accent-surface-faint) !important;
+}
+
+.uploadHint {
+    margin: 0;
+    color: var(--text-color-2);
+    font-size: 0.75rem;
+}
+
+.divider:global(.MuiDivider-root) {
+    margin: 4px 0;
+    border-color: var(--border-color);
+}
+
+.settingsSection {
+    display: flex;
+    flex-direction: column;
+}
+
+.sectionTitle {
+    margin: 0 0 8px;
+    color: var(--text-color-2);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.switchRow:global(.MuiFormControlLabel-root) {
+    align-items: flex-start;
+}
+
+.switchRow:global(.MuiFormControlLabel-root:not(:last-child)) {
+    margin-bottom: 8px;
+}
+
+.switch:global(.MuiSwitch-root) {
+    margin-top: -8px;
+}
+
+.switch :global(.MuiSwitch-switchBase.Mui-checked) {
+    color: var(--accent-color);
+}
+
+.switch :global(.MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track) {
+    background-color: var(--accent-color);
+}
+
+.switchText {
+    display: flex;
+    flex-direction: column;
+}
+
+.switchTitle {
+    margin: 0;
+    color: var(--text-color);
+    font-size: 0.875rem;
+}
+
+.switchDescription {
+    margin: 0;
+    color: var(--text-color-2);
+    font-size: 0.75rem;
+}
+
+.submitButton:global(.MuiButton-root) {
+    margin-top: 16px;
+    font-weight: 700 !important;
+}
+
+@media (max-width: 480px) {
+    .previewRow {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .previewText {
+        text-align: center;
+    }
+}

@@ -1,0 +1,34 @@
+.menuRoot {
+    z-index: 99;
+}
+
+.menuPaper:global(.MuiPaper-root) {
+    min-width: 200px;
+    margin-top: 20px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(12px);
+}
+
+.menuList:global(.MuiList-root) {
+    padding: 8px;
+}
+
+.menuItem:global(.MuiMenuItem-root) {
+    margin: 4px;
+    color: var(--text-color);
+    border-radius: 8px;
+    transition: all 0.2s;
+}
+
+.menuItem:hover {
+    background: var(--accent-surface-hover) !important;
+}
+
+.menuItem:global(.MuiMenuItem-root.Mui-selected) {
+    color: var(--accent-color);
+    font-weight: 600;
+    background: var(--accent-surface-strong) !important;
+}

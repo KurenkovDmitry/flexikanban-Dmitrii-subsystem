@@ -1,0 +1,277 @@
+.content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.recommendationsPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    background: var(--accent-surface-subtle);
+    border: 1px solid rgba(var(--accent-color-rgb), 0.14);
+    border-radius: 14px;
+}
+
+.recommendationsHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.recommendationsHeaderText {
+    min-width: 0;
+}
+
+.recommendationsTitle {
+    color: var(--text-color);
+    font-weight: 700;
+}
+
+.recommendationsDescription {
+    color: var(--text-color-2);
+}
+
+.recommendationsActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.recommendationsLoading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-color-2);
+}
+
+.loadingText {
+    color: inherit;
+}
+
+.recommendButton:global(.MuiButtonBase-root) {
+    font-weight: 600;
+    text-transform: none;
+    border-radius: 999px;
+}
+
+.infoText {
+    color: var(--text-color-2);
+}
+
+.recommendedGrid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.recommendationCard {
+    padding: 14px;
+    color: var(--text-color);
+    text-align: left;
+    cursor: pointer;
+    background: var(--secondary-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    transition:
+        border-color 0.2s ease,
+        background-color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.recommendationCard:hover,
+.recommendationCard:focus-visible {
+    border-color: rgba(var(--accent-color-rgb), 0.45);
+    background: rgba(var(--accent-color-rgb), 0.08);
+}
+
+.recommendationCardSelected {
+    background: rgba(var(--accent-color-rgb), 0.12);
+    border-color: rgba(var(--accent-color-rgb), 0.45);
+}
+
+.recommendationCardHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.recommendationCardTitle {
+    color: inherit;
+    font-weight: 700;
+}
+
+.scoreBadge {
+    flex-shrink: 0;
+    padding: 3px 8px;
+    color: var(--accent-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    background: rgba(var(--accent-color-rgb), 0.16);
+    border-radius: 999px;
+}
+
+.recommendationCardDescription {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-color-2);
+    text-overflow: ellipsis;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.recommendationCardDescriptionWithReasons {
+    margin-bottom: 10px;
+}
+
+.reasonList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.reasonChip {
+    padding: 4px 8px;
+    color: var(--text-color-2);
+    font-size: 0.75rem;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+}
+
+.templateOption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+}
+
+.templateOptionText {
+    min-width: 0;
+}
+
+.templateOptionTitle {
+    overflow: hidden;
+    color: var(--text-color);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.templateOptionDescription {
+    display: block;
+    overflow: hidden;
+    color: var(--text-color-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.recommendedBadge {
+    flex-shrink: 0;
+    padding: 3px 8px;
+    color: var(--accent-color);
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+    background: rgba(var(--accent-color-rgb), 0.14);
+    border-radius: 999px;
+}
+
+.templatesLoading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text-color-2);
+}
+
+.templateSummary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+}
+
+.templateSummaryHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.templateSummaryTitle {
+    color: var(--text-color);
+    font-weight: 700;
+}
+
+.templateSummaryScore {
+    padding: 4px 9px;
+    color: var(--accent-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: rgba(var(--accent-color-rgb), 0.14);
+    border-radius: 999px;
+}
+
+.templateSummaryDescription {
+    color: var(--text-color-2);
+}
+
+.tagList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.accentTag,
+.neutralTag {
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    border-radius: 999px;
+}
+
+.accentTag {
+    color: var(--accent-color);
+    font-weight: 600;
+    background: rgba(var(--accent-color-rgb), 0.12);
+}
+
+.neutralTag {
+    color: var(--text-color-2);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.summaryText {
+    color: var(--text-color);
+}
+
+.summaryMeta {
+    color: var(--text-color-2);
+}
+
+.footerHint {
+    color: var(--text-color-2);
+    opacity: 0.9;
+}
+
+@media (max-width: 599px) {
+    .recommendationsPanel,
+    .templateSummary {
+        padding: 14px;
+    }
+
+    .recommendationsActions {
+        width: 100%;
+        justify-content: space-between;
+    }
+}

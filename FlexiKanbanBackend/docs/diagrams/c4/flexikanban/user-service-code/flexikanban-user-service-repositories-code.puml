@@ -1,0 +1,59 @@
+@startuml FlexiKanban User Service Repositories Code
+namespace FlexiKanbanUserService {
+
+' AppUserRepository: локальный JPA репозиторий AppUser.
+class AppUserRepository
+
+' UserRepository: локальный JPA репозиторий с поиском по email.
+class UserRepository
+
+' WhoRepository: локальный JPA репозиторий Who.
+class WhoRepository
+
+' RolesRepository: локальный JPA репозиторий Roles.
+class RolesRepository
+
+' DataSecretRepository: локальный JPA репозиторий DataSecret.
+class DataSecretRepository
+
+' ConfirmationTokenRepository: локальный JPA репозиторий токенов подтверждения.
+class ConfirmationTokenRepository
+
+' RefreshTokenRepository: локальный JPA репозиторий refresh токенов.
+class RefreshTokenRepository
+
+' OutboxRepository: локальный JPA репозиторий outbox событий.
+class OutboxRepository
+
+' AppUser: локальная JPA сущность; поля опущены.
+class AppUser
+
+' Who: локальная JPA сущность; поля опущены.
+class Who
+
+' Roles: локальная JPA сущность; поля опущены.
+class Roles
+
+' DataSecret: локальная JPA сущность; поля опущены.
+class DataSecret
+
+' ConfirmationToken: локальная JPA сущность; поля опущены.
+class ConfirmationToken
+
+' RefreshToken: локальная JPA сущность; поля опущены.
+class RefreshToken
+
+' OutboxEvent: локальная JPA сущность; поля опущены.
+class OutboxEvent
+
+AppUserRepository --> AppUser
+UserRepository --> AppUser
+WhoRepository --> Who
+RolesRepository --> Roles
+DataSecretRepository --> DataSecret
+ConfirmationTokenRepository --> ConfirmationToken
+RefreshTokenRepository --> RefreshToken
+OutboxRepository --> OutboxEvent
+
+}
+@enduml

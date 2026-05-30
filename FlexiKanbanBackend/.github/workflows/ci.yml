@@ -1,0 +1,578 @@
+name: CI Baseline
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflow-security:
+    name: Workflow Security Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Ensure actions are pinned by full commit SHA
+        shell: bash
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          workflows_dir = pathlib.Path(".github/workflows")
+          uses_re = re.compile(r"^\s*uses:\s*([^\s#]+)@([^\s#]+)")
+          sha_re = re.compile(r"^[0-9a-fA-F]{40}$")
+
+          violations = []
+          for workflow in sorted(workflows_dir.glob("*.yml")):
+              for lineno, line in enumerate(workflow.read_text(encoding="utf-8").splitlines(), start=1):
+                  match = uses_re.match(line)
+                  if not match:
+                      continue
+
+                  action_ref = match.group(2)
+                  if action_ref.startswith("$" + "{{"):
+                      continue
+
+                  if not sha_re.fullmatch(action_ref):
+                      violations.append((workflow.as_posix(), lineno, line.strip()))
+
+          if violations:
+              print("Found unpinned GitHub Actions references:", file=sys.stderr)
+              for file_path, lineno, content in violations:
+                  print(f"  - {file_path}:{lineno}: {content}", file=sys.stderr)
+              sys.exit(1)
+
+          print("All uses: references are pinned by full commit SHA.")
+          PY
+
+  shell-syntax:
+    name: Shell Syntax Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate shell scripts syntax
+        shell: bash
+        run: |
+          set -eu
+          checked=0
+
+          while IFS= read -r -d '' script_file; do
+            echo "Checking ${script_file}"
+            bash -n "${script_file}"
+            checked=$((checked + 1))
+          done < <(find scripts -type f -name '*.sh' -print0)
+
+          if [ "${checked}" -eq 0 ]; then
+            echo "No shell scripts found under scripts/."
+          fi
+
+  changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs:
+      - workflow-security
+      - shell-syntax
+    outputs:
+      run_all_tests: ${{ steps.detect.outputs.run_all_tests }}
+      moderation_changed: ${{ steps.detect.outputs.moderation_changed }}
+      user_changed: ${{ steps.detect.outputs.user_changed }}
+      notification_changed: ${{ steps.detect.outputs.notification_changed }}
+      email_changed: ${{ steps.detect.outputs.email_changed }}
+      email_sender_changed: ${{ steps.detect.outputs.email_sender_changed }}
+      project_changed: ${{ steps.detect.outputs.project_changed }}
+      chat_changed: ${{ steps.detect.outputs.chat_changed }}
+      admin_panel_changed: ${{ steps.detect.outputs.admin_panel_changed }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect test scope by commit tag and changed paths
+        id: detect
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BASE_SHA: ${{ github.event.before || '' }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+
+          run_all_tests=false
+          moderation_changed=false
+          user_changed=false
+          notification_changed=false
+          email_changed=false
+          email_sender_changed=false
+          project_changed=false
+          chat_changed=false
+          admin_panel_changed=false
+          base_sha=""
+          head_sha="${CURRENT_SHA}"
+
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            base_sha="${PR_BASE_SHA}"
+            head_sha="${PR_HEAD_SHA}"
+          elif [ "${EVENT_NAME}" = "push" ]; then
+            base_sha="${PUSH_BASE_SHA}"
+          else
+            run_all_tests=true
+          fi
+
+          if [ "${run_all_tests}" != "true" ]; then
+            if [ -n "${base_sha}" ] && [ "${base_sha}" != "0000000000000000000000000000000000000000" ]; then
+              commit_messages="$(git log --format=%B "${base_sha}..${head_sha}" 2>/dev/null || git log --format=%B -n 1 "${head_sha}")"
+              changed_files="$(git diff --name-only "${base_sha}" "${head_sha}" 2>/dev/null || git show --pretty='' --name-only "${head_sha}")"
+            else
+              commit_messages="$(git log --format=%B -n 1 "${head_sha}")"
+              changed_files="$(git show --pretty='' --name-only "${head_sha}")"
+            fi
+
+            if printf '%s\n' "${commit_messages}" | grep -Eiq '\[test\]'; then
+              run_all_tests=true
+            fi
+
+            while IFS= read -r file_path; do
+              [ -z "${file_path}" ] && continue
+              case "${file_path}" in
+                moderation-service/*) moderation_changed=true ;;
+                user-service/*) user_changed=true ;;
+                notification-service/*) notification_changed=true ;;
+                email-service/*) email_changed=true ;;
+                email-sender/*) email_sender_changed=true ;;
+                project-service-main/*) project_changed=true ;;
+                scripts/ci/run-project-service-tests.sh) project_changed=true ;;
+                scripts/ci/project_service_test_report.py) project_changed=true ;;
+                chat-service/*) chat_changed=true ;;
+                scripts/ci/run-chat-service-tests.sh) chat_changed=true ;;
+                scripts/ci/chat_service_test_report.py) chat_changed=true ;;
+                admin_panel/*) admin_panel_changed=true ;;
+                scripts/ci/run-admin-panel-tests.sh) admin_panel_changed=true ;;
+                scripts/ci/admin_panel_test_report.py) admin_panel_changed=true ;;
+              esac
+            done < <(printf '%s\n' "${changed_files}")
+          fi
+
+          if [ "${run_all_tests}" = "true" ]; then
+            moderation_changed=true
+            user_changed=true
+            notification_changed=true
+            email_changed=true
+            email_sender_changed=true
+            project_changed=true
+            chat_changed=true
+            admin_panel_changed=true
+          fi
+
+          {
+            echo "run_all_tests=${run_all_tests}"
+            echo "moderation_changed=${moderation_changed}"
+            echo "user_changed=${user_changed}"
+            echo "notification_changed=${notification_changed}"
+            echo "email_changed=${email_changed}"
+            echo "email_sender_changed=${email_sender_changed}"
+            echo "project_changed=${project_changed}"
+            echo "chat_changed=${chat_changed}"
+            echo "admin_panel_changed=${admin_panel_changed}"
+          } >> "${GITHUB_OUTPUT}"
+
+          {
+            echo "### Test Scope Decision"
+            echo "- event_name=${EVENT_NAME}"
+            echo "- base_sha=${base_sha:-none}"
+            echo "- head_sha=${head_sha}"
+            echo "- run_all_tests=${run_all_tests}"
+            echo "- moderation_changed=${moderation_changed}"
+            echo "- user_changed=${user_changed}"
+            echo "- notification_changed=${notification_changed}"
+            echo "- email_changed=${email_changed}"
+            echo "- email_sender_changed=${email_sender_changed}"
+            echo "- project_changed=${project_changed}"
+            echo "- chat_changed=${chat_changed}"
+            echo "- admin_panel_changed=${admin_panel_changed}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  moderation-tests:
+    name: Moderation Service Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    if: ${{ needs.changes.outputs.moderation_changed == 'true' }}
+    needs:
+      - workflow-security
+      - shell-syntax
+      - changes
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Show runtime versions
+        shell: bash
+        run: |
+          set -eu
+          go version
+          python3 --version
+
+      - name: Run moderation-service test suite with report
+        shell: bash
+        run: |
+          set -eu
+          bash scripts/ci/run-moderation-tests.sh
+
+  user-service-tests:
+    name: User Service Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    if: ${{ needs.changes.outputs.user_changed == 'true' }}
+    needs:
+      - workflow-security
+      - shell-syntax
+      - changes
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install user-service test dependencies
+        shell: bash
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y openjdk-21-jdk protobuf-compiler protobuf-compiler-grpc-java-plugin
+
+          # Pin Java toolchain to 21 for this job explicitly.
+          export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+          export PATH="${JAVA_HOME}/bin:${PATH}"
+          echo "JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64" >> "${GITHUB_ENV}"
+          echo "/usr/lib/jvm/java-21-openjdk-amd64/bin" >> "${GITHUB_PATH}"
+
+          plugin_source=""
+          if [ -x "/usr/bin/protoc-gen-grpc-java" ]; then
+            plugin_source="/usr/bin/protoc-gen-grpc-java"
+          elif [ -x "/usr/bin/grpc_java_plugin" ]; then
+            plugin_source="/usr/bin/grpc_java_plugin"
+          fi
+
+          if [ -z "${plugin_source}" ]; then
+            echo "Could not find gRPC Java protoc plugin binary after installation." >&2
+            exit 1
+          fi
+
+          sudo install -m 0755 "${plugin_source}" /usr/local/bin/protoc-gen-grpc-java
+
+          java -version
+          protoc --version
+          command -v /usr/local/bin/protoc-gen-grpc-java
+
+      - name: Run user-service test suite with report
+        shell: bash
+        run: |
+          set -eu
+          bash scripts/ci/run-user-service-tests.sh
+
+  notification-service-tests:
+    name: Notification Service Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    if: ${{ needs.changes.outputs.notification_changed == 'true' }}
+    needs:
+      - workflow-security
+      - shell-syntax
+      - changes
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Show runtime versions
+        shell: bash
+        run: |
+          set -eu
+          python3 --version
+
+      - name: Install notification-service test dependencies
+        shell: bash
+        run: |
+          set -eu
+          python3 -m pip install --upgrade pip
+          python3 -m pip install \
+            "fastapi==0.116.1" \
+            "httpx>=0.27,<0.29" \
+            "pydantic>=2,<3" \
+            "python-dotenv==1.1.1" \
+            "jinja2==3.1.6"
+
+      - name: Run notification-service test suite with report
+        shell: bash
+        run: |
+          set -eu
+          bash scripts/ci/run-notification-service-tests.sh
+
+  email-service-tests:
+    name: Email Service Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    if: ${{ needs.changes.outputs.email_changed == 'true' }}
+    needs:
+      - workflow-security
+      - shell-syntax
+      - changes
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install email-service test dependencies
+        shell: bash
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y openjdk-21-jdk
+
+          export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+          export PATH="${JAVA_HOME}/bin:${PATH}"
+          echo "JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64" >> "${GITHUB_ENV}"
+          echo "/usr/lib/jvm/java-21-openjdk-amd64/bin" >> "${GITHUB_PATH}"
+
+          java -version
+          python3 --version
+
+      - name: Run email-service test suite with report
+        shell: bash
+        run: |
+          set -eu
+          bash scripts/ci/run-email-service-tests.sh
+
+  email-sender-tests:
+    name: Email Sender Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    if: ${{ needs.changes.outputs.email_sender_changed == 'true' }}
+    needs:
+      - workflow-security
+      - shell-syntax
+      - changes
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Install email-sender test dependencies
+        shell: bash
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y openjdk-21-jdk
+
+          export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+          export PATH="${JAVA_HOME}/bin:${PATH}"
+          echo "JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64" >> "${GITHUB_ENV}"
+          echo "/usr/lib/jvm/java-21-openjdk-amd64/bin" >> "${GITHUB_PATH}"
+
+          java -version
+          python3 --version
+
+      - name: Run email-sender test suite with report
+        shell: bash
+        run: |
+          set -eu
+          bash scripts/ci/run-email-sender-tests.sh
+
+  project-service-tests:
+    name: Project Service Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    if: ${{ needs.changes.outputs.project_changed == 'true' }}
+    needs:
+      - workflow-security
+      - shell-syntax
+      - changes
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Show runtime versions
+        shell: bash
+        run: |
+          set -eu
+          go version
+          python3 --version
+
+      - name: Run project-service test suite with report
+        shell: bash
+        run: |
+          set -eu
+          bash scripts/ci/run-project-service-tests.sh
+
+  chat-service-tests:
+    name: Chat Service Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    if: ${{ needs.changes.outputs.chat_changed == 'true' }}
+    needs:
+      - workflow-security
+      - shell-syntax
+      - changes
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Show runtime versions
+        shell: bash
+        run: |
+          set -eu
+          go version
+          python3 --version
+
+      - name: Run chat-service test suite with report
+        shell: bash
+        run: |
+          set -eu
+          bash scripts/ci/run-chat-service-tests.sh
+
+  admin-panel-tests:
+    name: Admin Panel Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    if: ${{ needs.changes.outputs.admin_panel_changed == 'true' }}
+    needs:
+      - workflow-security
+      - shell-syntax
+      - changes
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Show runtime versions
+        shell: bash
+        run: |
+          set -eu
+          python3 --version
+
+      - name: Install admin-panel test dependencies
+        shell: bash
+        run: |
+          set -eu
+          python3 -m pip install --upgrade pip
+          python3 -m pip install -r admin_panel/requirements.txt
+
+      - name: Run admin-panel test suite with report
+        shell: bash
+        run: |
+          set -eu
+          bash scripts/ci/run-admin-panel-tests.sh
+
+  ci-status:
+    name: CI Status
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: ${{ always() }}
+    needs:
+      - workflow-security
+      - shell-syntax
+      - changes
+      - moderation-tests
+      - user-service-tests
+      - notification-service-tests
+      - email-service-tests
+      - email-sender-tests
+      - project-service-tests
+      - chat-service-tests
+      - admin-panel-tests
+
+    steps:
+      - name: Verify upstream jobs status
+        shell: bash
+        run: |
+          set -eu
+          ws_result='${{ needs.workflow-security.result }}'
+          sh_result='${{ needs.shell-syntax.result }}'
+          changes_result='${{ needs.changes.result }}'
+          moderation_result='${{ needs.moderation-tests.result }}'
+          user_result='${{ needs.user-service-tests.result }}'
+          notification_result='${{ needs.notification-service-tests.result }}'
+          email_result='${{ needs.email-service-tests.result }}'
+          email_sender_result='${{ needs.email-sender-tests.result }}'
+          project_result='${{ needs.project-service-tests.result }}'
+          chat_result='${{ needs.chat-service-tests.result }}'
+          admin_panel_result='${{ needs.admin-panel-tests.result }}'
+
+          if [ "${ws_result}" != "success" ] || [ "${sh_result}" != "success" ] || [ "${changes_result}" != "success" ]; then
+            echo "CI failed: workflow-security=${ws_result}, shell-syntax=${sh_result}, changes=${changes_result}" >&2
+            exit 1
+          fi
+
+          is_optional_ok () {
+            [ "$1" = "success" ] || [ "$1" = "skipped" ]
+          }
+
+          if ! is_optional_ok "${moderation_result}" || ! is_optional_ok "${user_result}" || ! is_optional_ok "${notification_result}" || ! is_optional_ok "${email_result}" || ! is_optional_ok "${email_sender_result}" || ! is_optional_ok "${admin_panel_result}"; then
+            echo "CI failed: moderation-tests=${moderation_result}, user-service-tests=${user_result}, notification-service-tests=${notification_result}, email-service-tests=${email_result}, email-sender-tests=${email_sender_result}, admin-panel-tests=${admin_panel_result}" >&2
+            exit 1
+          fi
+
+          if ! is_optional_ok "${project_result}" || ! is_optional_ok "${chat_result}"; then
+            echo "CI failed: project-service-tests=${project_result}, chat-service-tests=${chat_result}" >&2
+            exit 1
+          fi
+
+          echo "CI baseline is green."

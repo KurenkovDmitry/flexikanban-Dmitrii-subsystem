@@ -1,0 +1,61 @@
+@startuml
+' A5. Компактная диаграмма деятельности почтовой подсистемы.
+
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 14
+skinparam dpi 180
+skinparam monochrome true
+skinparam ArrowColor black
+skinparam ArrowThickness 1.2
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityStartColor white
+skinparam ActivityEndColor black
+skinparam SwimlaneBorderColor black
+skinparam SwimlaneTitleBackgroundColor white
+skinparam TitleFontStyle italic
+skinparam TitleFontSize 18
+
+title Отправка почтовых сообщений
+
+|Сервис-инициатор|
+start
+:Создание запроса\nна письмо;
+
+|email-service / очередь|
+if (Источник письма?) then (Приоритетный)
+  :Проверка прав\nи структуры письма;
+  if (Письмо корректно?) then (Да)
+    :Постановка\nв email-priority;
+  else (Нет)
+    :Возврат ошибки;
+    stop
+  endif
+else (Системный)
+  :Постановка\nв email-proto;
+endif
+
+|email-sender|
+:Получение сообщения\nиз очереди;
+:Выбор SMTP-аккаунта;
+:Отправка письма;
+if (Отправка успешна?) then (Да)
+  :Подтверждение\nсообщения;
+else (Нет)
+  :Повтор через\nрезервный SMTP;
+  if (Повтор успешен?) then (Да)
+    :Подтверждение\nсообщения;
+  else (Нет)
+    :Оставить сообщение\nдля повторной обработки;
+  endif
+endif
+
+|Сервис-инициатор|
+:Получение результата\nпостановки письма;
+stop
+@enduml

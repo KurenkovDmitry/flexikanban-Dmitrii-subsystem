@@ -1,0 +1,5 @@
+"""Backend package organized by features and layers."""
+
+from .app_factory import create_app
+
+__all__ = ["create_app"]

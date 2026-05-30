@@ -1,0 +1,1 @@
+-- no-op: full schema safety migration

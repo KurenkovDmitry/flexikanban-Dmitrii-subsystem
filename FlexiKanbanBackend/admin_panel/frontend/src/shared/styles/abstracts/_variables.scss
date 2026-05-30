@@ -1,0 +1,82 @@
+:root,
+:root[data-theme='legacy'] {
+  --color-bg: #151920;
+  --color-body-top: #0f1218;
+  --color-surface: #1c2028;
+  --color-panel: #252a34;
+  --color-panel-strong: #1a2130;
+  --color-text: #e8edf7;
+  --color-text-muted: #a7b3d9;
+  --color-accent: #5a7bd8;
+  --color-text-on-accent: #f8fbff;
+  --color-danger: #ff9da9;
+  --color-success: #68bb59;
+  --color-warning: #ffba57;
+  --color-warning-strong: #ffd48a;
+  --color-surface-rgb: 28, 32, 40;
+  --color-panel-rgb: 37, 42, 52;
+  --color-panel-strong-rgb: 26, 33, 48;
+  --color-text-rgb: 232, 237, 247;
+  --color-accent-rgb: 90, 123, 216;
+  --color-danger-rgb: 255, 157, 169;
+  --color-success-rgb: 104, 187, 89;
+  --color-warning-rgb: 255, 186, 87;
+  --shadow-soft: 0 18px 40px rgba(5, 8, 14, 0.28);
+  --shadow-xl: 0 24px 70px rgba(2, 4, 10, 0.48);
+  --font-family-base: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+}
+
+:root[data-theme='light'] {
+  --color-bg: #f4efe6;
+  --color-body-top: #fbf7ee;
+  --color-surface: #fff8ef;
+  --color-panel: #fffdf8;
+  --color-panel-strong: #fff1dc;
+  --color-text: #1a1e24;
+  --color-text-muted: #5f6875;
+  --color-accent: #166d5b;
+  --color-text-on-accent: #f8fffd;
+  --color-danger: #bf3e2b;
+  --color-success: #1d7a46;
+  --color-warning: #c88319;
+  --color-warning-strong: #9b5f04;
+  --color-surface-rgb: 255, 248, 239;
+  --color-panel-rgb: 255, 253, 248;
+  --color-panel-strong-rgb: 215, 228, 223;
+  --color-text-rgb: 26, 30, 36;
+  --color-accent-rgb: 22, 109, 91;
+  --color-danger-rgb: 191, 62, 43;
+  --color-success-rgb: 29, 122, 70;
+  --color-warning-rgb: 200, 131, 25;
+  --shadow-soft: 0 18px 40px rgba(60, 53, 30, 0.08);
+  --shadow-xl: 0 24px 70px rgba(33, 29, 18, 0.18);
+  --font-family-base: 'Segoe UI', 'Avenir Next', sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'SFMono-Regular', 'Consolas', monospace;
+}
+
+$color-bg: var(--color-bg);
+$color-surface: var(--color-surface);
+$color-panel: var(--color-panel);
+$color-panel-strong: var(--color-panel-strong);
+$color-text: var(--color-text);
+$color-text-muted: var(--color-text-muted);
+$color-accent: var(--color-accent);
+$color-text-on-accent: var(--color-text-on-accent);
+$color-danger: var(--color-danger);
+$color-success: var(--color-success);
+$color-warning: var(--color-warning);
+$color-warning-strong: var(--color-warning-strong);
+$font-family-base: var(--font-family-base);
+$font-family-mono: var(--font-family-mono);
+
+$radius-sm: 12px;
+$radius-md: 18px;
+$radius-lg: 24px;
+$radius-xl: 32px;
+
+$shadow-soft: var(--shadow-soft);
+$shadow-xl: var(--shadow-xl);
+
+$duration-fast: 160ms;
+$duration-medium: 260ms;

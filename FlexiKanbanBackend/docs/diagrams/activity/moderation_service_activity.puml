@@ -1,0 +1,57 @@
+@startuml
+' A3. Компактная диаграмма деятельности moderation-service в стиле дорожек.
+
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 14
+skinparam dpi 180
+skinparam monochrome true
+skinparam ArrowColor black
+skinparam ArrowThickness 1.2
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityStartColor white
+skinparam ActivityEndColor black
+skinparam SwimlaneBorderColor black
+skinparam SwimlaneTitleBackgroundColor white
+skinparam TitleFontStyle italic
+skinparam TitleFontSize 18
+
+title Проверка пользовательского контента и настройка правил модерации
+
+|Пользователь / оператор|
+start
+:Отправка контента\nили изменение правил;
+
+|Фронтенд / сервис-источник|
+if (Административное\nдействие?) then (Да)
+  :Передача правила\nмодерации;
+  |Бэкенд (moderation-service)|
+  :Проверка прав\nоператора;
+  :Обновление словаря\nили списка изображений;
+  :Планирование\nповторной проверки;
+else (Нет)
+  :Передача текста\nили файла;
+  |Бэкенд (moderation-service)|
+  :Проверка источника\nзапроса;
+  if (Тип контента?) then (Текст)
+    :Поиск запрещенных\nи спорных фрагментов;
+    :Формирование\nочищенного текста;
+  else (Изображение)
+    :Проверка хэша\nизображения;
+    :Определение статуса\nи признака blur;
+  endif
+  :Сохранение состояния\nмодерации;
+endif
+
+|Фронтенд / сервис-источник|
+:Получение результата\nпроверки;
+
+|Пользователь / оператор|
+:Просмотр очищенного\nконтента или отчета;
+stop
+@enduml

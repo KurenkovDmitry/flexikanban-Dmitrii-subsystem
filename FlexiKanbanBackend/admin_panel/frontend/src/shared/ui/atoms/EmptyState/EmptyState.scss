@@ -1,0 +1,21 @@
+@use '../../../styles/abstracts/variables' as *;
+
+.ui-empty-state {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.25rem;
+  border-radius: $radius-lg;
+  border: 1px dashed rgba(var(--color-text-rgb), 0.16);
+  background: rgba(var(--color-panel-rgb), 0.55);
+
+  &__title {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  &__description {
+    margin: 0;
+    color: $color-text-muted;
+    line-height: 1.6;
+  }
+}

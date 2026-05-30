@@ -1,0 +1,33 @@
+@startuml
+' Индексный лист для набора отдельных activity-схем на один лист A1.
+' Основные схемы находятся в отдельных PUML-файлах этой папки.
+
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 15
+skinparam dpi 180
+skinparam monochrome true
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ArrowColor black
+skinparam TitleFontStyle bold
+skinparam TitleFontSize 18
+
+title Набор отдельных диаграмм деятельности микросервисов для листа A1
+
+start
+:user_service_activity.puml:\nрегистрация, подтверждение email,\nвход, refresh, выход, профиль,\nсессии, восстановление доступа,\noutbox user-sync;
+:project_service_activity.puml:\nпроекты, доски, колонки, задачи,\nфайлы, приглашения, модерация,\nкандидаты уведомлений;
+:moderation_service_activity.puml:\nтекст, изображения, правила админки,\nmoderation_state, повторная проверка;
+:notification_service_activity.puml:\nнастройки пользователя, notices,\nплановое сканирование, gRPC candidates,\nemail-proto;
+:email_subsystem_activity.puml:\nemail-priority, email-proto,\nвалидация, маршрутизация SMTP,\nрезервный SMTP, ручное подтверждение;
+:admin_panel_activity.puml:\nSSO/owner, пользователи, права,\nмодерация, уведомления, email,\nмониторинг, документация, БД;
+stop
+
+legend bottom
+  Для печати на одном листе A1 отрендерить шесть отдельных PUML-файлов в SVG/PDF
+  и разместить их сеткой 2 x 3. Этот файл нужен как оглавление набора.
+endlegend
+@enduml

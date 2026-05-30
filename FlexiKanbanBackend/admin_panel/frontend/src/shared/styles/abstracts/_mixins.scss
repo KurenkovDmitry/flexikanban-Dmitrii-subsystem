@@ -1,0 +1,35 @@
+@use 'variables' as *;
+
+@mixin panel-surface {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border-radius: $radius-xl;
+  border: 1px solid rgba(var(--color-text-rgb), 0.08);
+  background:
+    linear-gradient(180deg, rgba(var(--color-panel-rgb), 0.98), rgba(var(--color-surface-rgb), 0.94));
+  box-shadow: $shadow-soft;
+}
+
+@mixin button-reset {
+  appearance: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+@mixin control-surface {
+  border: 1px solid rgba(var(--color-text-rgb), 0.12);
+  border-radius: $radius-md;
+  background: rgba(var(--color-panel-rgb), 0.92);
+  transition:
+    border-color $duration-fast ease,
+    box-shadow $duration-fast ease,
+    background-color $duration-fast ease;
+
+  &:focus {
+    outline: none;
+    border-color: rgba(var(--color-accent-rgb), 0.5);
+    box-shadow: 0 0 0 4px rgba(var(--color-accent-rgb), 0.12);
+  }
+}

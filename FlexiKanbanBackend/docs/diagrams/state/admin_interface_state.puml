@@ -1,0 +1,72 @@
+@startuml
+' Отдельный граф состояний интерфейса администратора/оператора подсистемы.
+
+skinparam backgroundColor white
+skinparam handwritten true
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 15
+skinparam dpi 180
+skinparam monochrome true
+skinparam ArrowColor black
+skinparam ArrowThickness 1.1
+skinparam nodesep 45
+skinparam ranksep 35
+skinparam state {
+  BackgroundColor white
+  BorderColor black
+  FontColor black
+}
+
+hide empty description
+left to right direction
+
+title Граф состояний интерфейса администратора подсистемы
+
+state "Вход оператора" as admin_login
+state "Главная панель\nадминистратора" as dashboard
+state "Пользователи\nи права доступа" as users
+state "Правила\nмодерации" as moderation
+state "Уведомления\nи рассылки" as notifications
+state "Почтовые\nзапросы" as email
+state "Журналы,\nошибки и действия" as logs
+state "Мониторинг\nсервисов" as monitoring
+state "Документация\nи справочные материалы" as docs
+state "Завершение\nсеанса" as logout
+
+[*] --> admin_login
+admin_login --> dashboard : доступ разрешен
+admin_login --> admin_login : ошибка входа
+
+dashboard --> users : пользователи
+users --> users : изменить роль / доступ / статус
+users --> dashboard : назад
+
+dashboard --> moderation : модерация
+moderation --> moderation : добавить / изменить / удалить правило
+moderation --> dashboard : назад
+
+dashboard --> notifications : уведомления
+notifications --> notifications : изменить параметры уведомлений
+notifications --> dashboard : назад
+
+dashboard --> email : почта
+email --> email : рассылка / повтор / проверка статуса
+email --> dashboard : назад
+
+dashboard --> logs : журналы
+logs --> logs : фильтр / просмотр деталей
+logs --> dashboard : назад
+
+dashboard --> monitoring : мониторинг
+monitoring --> monitoring : обновить показатели сервисов
+monitoring --> dashboard : назад
+
+dashboard --> docs : документация
+docs --> docs : поиск / просмотр / обновление материалов
+docs --> dashboard : назад
+
+dashboard --> logout : выход
+logout --> [*]
+
+@enduml

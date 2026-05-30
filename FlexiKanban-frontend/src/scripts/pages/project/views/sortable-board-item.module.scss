@@ -1,0 +1,14 @@
+.gridItem:global(.MuiGrid-root) {
+    position: relative;
+    overflow: visible;
+    transition: z-index 0s;
+}
+
+.gridItem:hover {
+    z-index: 10;
+}
+
+.dragging {
+    z-index: 999;
+    opacity: 0.5;
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Документация</title>
+    <link rel="stylesheet" href="{{ url_for('admin.static', filename='css/admin.css') }}" />
+  </head>
+  <body class="page" data-dashboard-url="{{ url_for('admin.dashboard') }}" data-theme="{{ embed_theme }}">
+
+    <!-- HEADER (Стиль как у панельки) -->
+    <header class="header">
+      <div class="header__inner">
+        <h1>Документация</h1>
+        <nav>
+          <button id="open-dashboard" class="secondary">Назад в панель</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- DOCS HUB (без модалки, сразу фулл) -->
+    <div id="docs-root" class="docs-standalone">
+      <div class="docs-body">
+
+        <!-- SIDEBAR -->
+        <aside id="docs-sidebar" class="docs-sidebar">
+          <div class="docs-search">
+            <input id="docs-search-input" type="search" placeholder="Поиск по файлам..." />
+            <div class="docs-search-actions">
+              <button id="docs-global-search-button" class="secondary docs-search-global-btn" type="button">
+                Глобальный поиск
+              </button>
+            </div>
+          </div>
+
+          <div class="docs-toc-wrapper">
+            <button id="docs-toc-toggle" class="docs-toc-toggle">▶ Оглавление</button>
+            <ul id="docs-toc" class="docs-toc" hidden></ul>
+          </div>
+
+          <ul id="docs-list"></ul>
+        </aside>
+
+        <!-- VIEW -->
+        <main id="docs-view" class="docs-view">
+          <p class="docs-placeholder">Выберите документ слева...</p>
+        </main>
+
+      </div>
+    </div>
+
+    <script src="{{ url_for('admin.static', filename='js/docs/search/suggest.js') }}"></script>
+    <script src="{{ url_for('admin.static', filename='js/docs/business/docs_hub_business.js') }}"></script>
+    <script src="{{ url_for('admin.static', filename='js/docs/business/docs_page_business.js') }}"></script>
+  </body>
+</html>

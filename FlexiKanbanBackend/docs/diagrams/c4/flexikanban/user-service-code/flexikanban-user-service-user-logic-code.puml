@@ -1,0 +1,189 @@
+@startuml FlexiKanban User Service User Logic Code
+namespace FlexiKanbanUserService {
+
+' UserService: локальный сервис регистрации, подтверждения и восстановления пароля.
+class UserService {
+  - appUserRepository: AppUserRepository
+  - dataSecretRepository: DataSecretRepository
+  - whoRepository: WhoRepository
+  - rolesRepository: RolesRepository
+  - confirmationTokenRepository: ConfirmationTokenRepository
+  - emailServiceClient: EmailServiceClient
+  - passwordService: PasswordService
+  - outboxService: OutboxService
+  +register(request: RegisterRequest): void
+  +confirmToken(token: String): void
+  +forgotPassword(email: String): void
+  +loadUserByUsername(email: String): UserDetails
+}
+
+' ProfileService: локальный сервис чтения/обновления профиля.
+class ProfileService {
+  - userRepository: UserRepository
+  - passwordService: PasswordService
+  - outboxService: OutboxService
+  - avatarStorageService: AvatarStorageService
+  +getCurrentProfile(): UserProfileResponse
+  +updateUser(request: UpdateUserRequest): AppUser
+  +updateUser(request: UpdateUserRequest, avatar: MultipartFile): AppUser
+}
+
+' AvatarStorageService: локальный сервис хранения и выдачи аватаров.
+class AvatarStorageService {
+  - storageLocation: Path
+  - publicBaseUrl: String
+  - maxFileSizeBytes: long
+  - maxWidth: int
+  - maxHeight: int
+  - maxTotalPixels: long
+  +storeAvatar(file: MultipartFile, userId: UUID): String
+  +loadAvatar(userId: UUID, fileName: String): AvatarFile
+}
+
+' PasswordService: локальный helper для хеширования и генерации паролей.
+class PasswordService {
+  - passwordEncoder: PasswordEncoder
+  +setNewPassword(user: AppUser, rawPassword: String): void
+  +generateTemporaryPassword(): String
+}
+
+' UserValidator: локальная проверка входных данных.
+class UserValidator {
+  +validateEmail(email: String): void
+  +validatePassword(password: String): void
+  +validateName(name: String): void
+}
+
+' EmailServiceClient: локальный gRPC клиент к email-service.
+class EmailServiceClient {
+  - blockingStub: EmailServiceBlockingStub
+  +sendEmail(to: String, subject: String, body: String): void
+}
+
+' EmailTemplates: локальный helper для HTML шаблонов.
+class EmailTemplates {
+  +registrationConfirmation(name: String, link: String): String
+  +passwordReset(name: String, password: String): String
+}
+
+' OutboxService: локальный writer outbox; детали в диаграмме outbox.
+class OutboxService {
+  - outboxRepository: OutboxRepository
+  - userRepository: UserRepository
+  +saveEvent(type: String, id: String, action: String, newUser: AppUser, oldUser: AppUser): void
+}
+
+' AppUser: локальная JPA сущность пользователя.
+class AppUser {
+  - id: UUID
+  - name: String
+  - locked: boolean
+  - enable: boolean
+  - endedGame: boolean
+  - avatarUrl: String
+  - updatedAt: LocalDateTime
+  - dataSecret: DataSecret
+  - who: Who
+  - roles: Roles
+  - confirmationToken: ConfirmationToken
+}
+
+' Who: локальная JPA сущность идентичности.
+class Who {
+  - id: UUID
+  - email: String
+  - recentMessages: Map
+  - appUser: AppUser
+}
+
+' Roles: локальная JPA сущность ролей.
+class Roles {
+  - id: UUID
+  - appUserRole: Map
+  - appUser: AppUser
+}
+
+' DataSecret: локальная JPA сущность пароля/соли.
+class DataSecret {
+  - id: UUID
+  - password: String
+  - salt: String
+  - appUser: AppUser
+}
+
+' ConfirmationToken: локальная JPA сущность токена подтверждения.
+class ConfirmationToken {
+  - confirmationTokenPkey: UUID
+  - token: String
+  - confirmedAt: LocalDateTime
+  - createdAt: LocalDateTime
+  - expiresAt: LocalDateTime
+  - appUser: AppUser
+}
+
+' AppUserRepository: локальный JPA репозиторий.
+class AppUserRepository {
+  +findByUpdatedAtAfter(updatedAt: LocalDateTime): List<AppUser>
+}
+
+' DataSecretRepository: локальный JPA репозиторий.
+class DataSecretRepository {
+  +save(entity: DataSecret): DataSecret
+  +findById(id: UUID): Optional<DataSecret>
+}
+
+' WhoRepository: локальный JPA репозиторий.
+class WhoRepository {
+  +findByEmail(email: String): Optional<Who>
+}
+
+' RolesRepository: локальный JPA репозиторий.
+class RolesRepository {
+  +save(entity: Roles): Roles
+  +findById(id: UUID): Optional<Roles>
+}
+
+' ConfirmationTokenRepository: локальный JPA репозиторий.
+class ConfirmationTokenRepository {
+  +findByToken(token: String): Optional<ConfirmationToken>
+}
+
+' UserRepository: локальный JPA репозиторий.
+class UserRepository {
+  +findByWho_Email(email: String): Optional<AppUser>
+}
+
+' FileSystem: внешний storage; абстрактное представление файловой системы.
+class FileSystem {
+  +write(path: Path, bytes: ByteArray): void
+  +read(path: Path): ByteArray
+}
+
+UserService --> AppUserRepository
+UserService --> DataSecretRepository
+UserService --> WhoRepository
+UserService --> RolesRepository
+UserService --> ConfirmationTokenRepository
+UserService --> PasswordService
+UserService --> UserValidator
+UserService --> EmailServiceClient
+UserService --> EmailTemplates
+UserService --> OutboxService
+
+ProfileService --> UserRepository
+ProfileService --> PasswordService
+ProfileService --> UserValidator
+ProfileService --> AvatarStorageService
+ProfileService --> OutboxService
+
+AvatarStorageService --> FileSystem
+
+AppUserRepository --> AppUser
+DataSecretRepository --> DataSecret
+WhoRepository --> Who
+RolesRepository --> Roles
+ConfirmationTokenRepository --> ConfirmationToken
+UserRepository --> AppUser
+
+}
+@enduml

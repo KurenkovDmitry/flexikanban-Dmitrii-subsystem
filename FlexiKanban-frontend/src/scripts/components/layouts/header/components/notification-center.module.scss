@@ -1,0 +1,236 @@
+.trigger {
+    position: relative;
+}
+
+.triggerIconBox {
+    position: relative;
+    width: 30px;
+    height: 24px;
+    flex: 0 0 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.triggerIcon {
+    font-size: 20px !important;
+}
+
+.badge {
+    position: absolute;
+    top: -5px;
+    right: 0;
+    min-width: 17px;
+    height: 17px;
+    box-sizing: border-box;
+    padding: 0 5px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-white);
+    background: #ef4444;
+    font-size: 0.66rem;
+    font-weight: 800;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.panel {
+    position: fixed;
+    z-index: 120;
+    width: 380px;
+    max-width: calc(100vw - 24px);
+    max-height: min(560px, calc(100vh - 96px));
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    color: var(--text-color);
+    background: var(--surface-elevated-strong);
+    box-shadow: var(--card-hover-shadow);
+    overflow: hidden;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.header > div {
+    min-width: 0;
+}
+
+.title {
+    margin: 0;
+    color: var(--text-color);
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.subtitle {
+    margin: 3px 0 0;
+    color: var(--text-color-2);
+    font-size: 0.78rem;
+}
+
+.refreshButton {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent-color);
+    background: rgba(var(--accent-color-rgb), 0.08);
+    cursor: pointer;
+}
+
+.refreshButton:hover {
+    background: var(--accent-surface-hover);
+}
+
+.refreshButton:disabled {
+    cursor: default;
+    opacity: 0.82;
+}
+
+.refreshButton--loading {
+    pointer-events: none;
+}
+
+.refreshIcon {
+    font-size: 20px !important;
+    transform-origin: center;
+}
+
+.refreshButton--loading .refreshIcon {
+    animation: notificationRefreshSpin 0.8s linear infinite;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    min-height: 168px;
+    max-height: min(460px, calc(100vh - 182px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    background: var(--surface-elevated-strong);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-color) transparent;
+}
+
+.list::-webkit-scrollbar {
+    width: 4px;
+    background: transparent;
+}
+
+.list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.list::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+    border-radius: 2px;
+}
+
+.list::-webkit-scrollbar-button {
+    width: 0;
+    height: 0;
+    display: none;
+}
+
+.list::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+.state {
+    padding: 28px 18px;
+    color: var(--text-color-2);
+    text-align: center;
+    font-size: 0.9rem;
+}
+
+.notice {
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--border-color);
+    color: inherit;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.notice:disabled {
+    cursor: default;
+    opacity: 1;
+}
+
+.notice--unread {
+    background: rgba(var(--accent-color-rgb), 0.08);
+}
+
+.noticeMain {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.noticeTitle {
+    color: var(--text-color);
+    font-size: 0.88rem;
+    font-weight: 800;
+}
+
+.noticeMessage {
+    color: var(--text-color-2);
+    font-size: 0.8rem;
+    line-height: 1.35;
+}
+
+.noticeDate {
+    color: var(--text-color-2);
+    font-size: 0.72rem;
+}
+
+.status {
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--accent-color);
+    background: rgba(var(--accent-color-rgb), 0.1);
+    font-size: 0.7rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+    .notice {
+        grid-template-columns: 1fr;
+    }
+
+    .status {
+        width: fit-content;
+    }
+}
+
+@keyframes notificationRefreshSpin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}

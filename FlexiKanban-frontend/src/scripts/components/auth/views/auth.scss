@@ -1,0 +1,27 @@
+@use '../../../../css/parametrs/parametrs' as *;
+
+.auth-container {
+  max-width: 480px;
+  margin: 3rem auto;
+  padding: 2.5rem 3rem;
+  background: var(--card-bg);
+  border-radius: $border-radius-lg;
+  box-shadow: $base-shadow;
+
+  h2 {
+    text-align: center;
+    margin-bottom: 2rem;
+    color: var(--accent-color);
+  }
+}
+
+.error-message {
+  color: var(--error-color);
+  font-size: 0.9rem;
+  margin-top: 0.5rem;
+}
+
+.auth-links {
+  margin-top: 1.5rem;
+  text-align: center;
+}

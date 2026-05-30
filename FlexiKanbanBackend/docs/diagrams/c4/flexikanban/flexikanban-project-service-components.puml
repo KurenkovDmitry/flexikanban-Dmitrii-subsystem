@@ -1,0 +1,30 @@
+@startuml FlexiKanban project-service Components
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Person(user, "Клиент", "Работает с проектами/файлами")
+
+Container_Boundary(projectSvc, "project-service (Go)") {
+    Component(httpServer, "HTTP server", "chi", "Маршрутизация /projects, swagger")
+    Component(usecase, "ProjectUseCase", "Application", "CRUD проектов, файлы")
+    Component(projectRepo, "PostgresProjectRepository", "DB adapter", "SQL операции с проектами/файлами")
+    Component(userSyncConsumer, "UserSyncConsumer", "Kafka consumer", "Читает user-sync-topic")
+    Component(syncHandler, "UserSyncHandler", "Service", "Upsert пользователей, формирует ack статус")
+    Component(userRepo, "UserRepository", "DB adapter", "Локальное хранилище пользователей из sync")
+    Component(ackProducer, "AckProducer", "Kafka producer", "Отправляет user-sync-response-topic")
+}
+
+ContainerDb(projectDb, "PostgreSQL (projects)", "PostgreSQL", "Проекты, файлы, копии пользователей")
+Container_Ext(kafkaSync, "Kafka (user-sync)", "Kafka", "user-sync-topic, user-sync-response-topic")
+
+Rel(user, httpServer, "REST JSON")
+Rel(httpServer, usecase, "Вызовы")
+Rel(usecase, projectRepo, "Чтение/запись проектов")
+Rel(projectRepo, projectDb, "SQL")
+Rel(userSyncConsumer, syncHandler, "Передает сообщения")
+Rel(syncHandler, userRepo, "Upsert пользователей")
+Rel(userRepo, projectDb, "SQL")
+Rel(syncHandler, ackProducer, "Статус обработки")
+Rel(ackProducer, kafkaSync, "Kafka produce acks")
+Rel(userSyncConsumer, kafkaSync, "Kafka consume user-sync")
+
+@enduml

@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package email;
+
+option go_package = "project-service-main/internal/kafka/emailpb;emailpb";
+
+message EmailPayload2 {
+  string to = 1;
+  string subject = 2;
+  string body = 3;
+}

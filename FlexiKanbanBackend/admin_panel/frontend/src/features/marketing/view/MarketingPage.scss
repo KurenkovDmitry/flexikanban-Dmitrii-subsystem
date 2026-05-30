@@ -1,0 +1,67 @@
+@use '../../../shared/styles/abstracts/variables' as *;
+
+.marketing-page {
+  &__builder-toolbar,
+  &__block-list,
+  &__slider-grid,
+  &__theme-grid,
+  &__template-list {
+    display: grid;
+    gap: 1rem;
+  }
+
+  &__block-card,
+  &__template-card {
+    padding: 1rem;
+    border-radius: $radius-lg;
+    border: 1px solid rgba(var(--color-text-rgb), 0.08);
+    background: rgba(var(--color-panel-rgb), 0.88);
+  }
+
+  &__block-card--active,
+  &__template-card--active {
+    border-color: rgba(var(--color-accent-rgb), 0.32);
+    box-shadow: inset 0 0 0 1px rgba(var(--color-accent-rgb), 0.12);
+  }
+
+  &__block-main {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.75rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: $color-text;
+    text-align: left;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  &__preview {
+    width: 100%;
+    min-height: 560px;
+    border-radius: $radius-xl;
+    border: 1px solid rgba(var(--color-text-rgb), 0.08);
+    background: rgba(var(--color-panel-rgb), 0.9);
+  }
+
+  &__template-title {
+    margin: 0 0 0.6rem;
+  }
+
+  &__template-meta {
+    margin: 0 0 0.9rem;
+    color: $color-text-muted;
+    line-height: 1.6;
+  }
+}
+
+@media (min-width: 901px) {
+  .marketing-page {
+    &__slider-grid,
+    &__theme-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}

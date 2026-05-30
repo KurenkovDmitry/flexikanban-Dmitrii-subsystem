@@ -1,0 +1,79 @@
+@startuml FlexiKanban User Service Security Code
+namespace FlexiKanbanUserService {
+
+' SecurityConfig: локальная конфигурация Spring Security; описывает цепочки фильтров и аутентификацию.
+class SecurityConfig {
+  +authFilterChain(http: HttpSecurity): SecurityFilterChain
+  +apiFilterChain(http: HttpSecurity): SecurityFilterChain
+  +authenticationProvider(): AuthenticationProvider
+  +authManager(http: HttpSecurity): AuthenticationManager
+}
+
+' PasswordConfig: локальная конфигурация bean пароля.
+class PasswordConfig {
+  +passwordEncoder(): PasswordEncoder
+}
+
+' JwtAuthenticationFilterRS: локальный фильтр, извлекает и валидирует access token.
+class JwtAuthenticationFilterRS {
+  +doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain): void
+}
+
+' JwtTokenProviderRS: локальный утилитарный класс для RS256 JWT.
+class JwtTokenProviderRS {
+  +createAccessToken(subject: String, claims: Map): String
+  +parse(token: String): Jws
+}
+
+' RefreshTokenService: локальный сервис жизненного цикла refresh токенов.
+class RefreshTokenService {
+  +createRefreshToken(email: String): RefreshToken
+  +verifyRefreshToken(token: String): RefreshToken
+  +rotateRefreshToken(oldToken: RefreshToken): RefreshToken
+}
+
+' CookieUtil: локальный helper для refresh cookie.
+class CookieUtil {
+  +addRefreshTokenCookie(response: HttpServletResponse, token: String): void
+  +getRefreshTokenFromCookie(request: HttpServletRequest): String
+}
+
+' PasswordService: локальный сервис, хеширование и обновление пароля.
+class PasswordService {
+  +setNewPassword(user: AppUser, rawPassword: String): void
+  +setTemporaryPassword(user: AppUser, rawPassword: String): void
+}
+
+' UserValidator: локальная проверка входных данных.
+class UserValidator {
+  +validateEmail(email: String): void
+  +validatePassword(password: String): void
+  +validateName(name: String): void
+}
+
+' RefreshTokenRepository: локальный JPA репозиторий; методы опущены.
+class RefreshTokenRepository
+
+' UserService: локальный UserDetailsService; детали в диаграмме user-logic.
+class UserService
+
+' PasswordEncoder: интерфейс Spring Security; внутренности опущены.
+class PasswordEncoder
+
+' AuthenticationProvider: интерфейс Spring Security; внутренности опущены.
+class AuthenticationProvider
+
+SecurityConfig --> JwtAuthenticationFilterRS
+SecurityConfig --> JwtTokenProviderRS
+SecurityConfig --> UserService
+SecurityConfig --> AuthenticationProvider
+SecurityConfig --> PasswordEncoder
+
+PasswordConfig --> PasswordEncoder
+JwtAuthenticationFilterRS --> JwtTokenProviderRS
+RefreshTokenService --> RefreshTokenRepository
+PasswordService --> PasswordEncoder
+PasswordService --> UserValidator
+
+}
+@enduml

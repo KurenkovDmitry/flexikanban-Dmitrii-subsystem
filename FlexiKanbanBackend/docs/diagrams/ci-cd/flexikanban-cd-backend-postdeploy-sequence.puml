@@ -1,0 +1,76 @@
+@startuml FlexiKanban CD Backend PostDeploy Sequence
+title FlexiKanban CD - backend-only deploy и post-deploy
+
+autonumber
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #2f3a4a
+  ActorBorderColor #2f3a4a
+  ParticipantBorderColor #2f3a4a
+  LifeLineBorderColor #8a94a6
+  LifeLineBackgroundColor #f7f9fc
+  BoxBorderColor #8a94a6
+  BoxBackgroundColor #f7f9fc
+  GroupBorderColor #6b7280
+  GroupBackgroundColor #ffffff
+}
+skinparam maxMessageSize 170
+
+actor "Разработчик" as Dev
+participant "GitHub\nActions UI" as GitHub
+participant "Deploy workflow\nmode: backend-service" as Deploy
+participant "deploy-backend-service\nselected services" as Backend
+participant "post-deploy\ncontainer snapshot" as Post
+participant "SSH server\nrelease directory" as Server
+participant "Docker Compose\nselected services" as Compose
+
+== Backend-only deploy ==
+
+GitHub -> Deploy: Передает deploy_mode=backend-service\nи backend_service(s)
+Deploy -> Backend: Запускает `deploy-backend-service`
+Backend -> Server: По SSH пересобирает и рестартует\nвыбранные сервисы
+Server -> Server: Проверяет, что BACKEND_SERVICES не пустой
+Server -> Server: Валидирует и удаляет дубли сервисов\nпо разрешенному backend-списку
+Server -> Server: Проверяет, что каталог релиза существует
+Server -> Server: Копирует общий `.env` в релиз
+Server -> Compose: Проверяет `monitoring-net`\nи внутреннюю `admin-panel-net`
+Server -> Compose: Валидирует compose config\nс profile admin
+Server -> Compose: Загружает офлайн-образы, если они есть
+Server -> Compose: Собирает образы только выбранных сервисов\nв изолированном compose-проекте `RELEASE_NAME`
+
+loop каждый выбранный сервис
+  Server -> Compose: Удаляет существующие контейнеры\nс меткой `com.docker.compose.service=SERVICE`
+end
+
+alt moderation-service есть в списке
+  Server -> Compose: `docker compose up -d --no-deps\n--no-build --force-recreate\n--scale moderation-service=N SERVICES`
+else scale для moderation не нужен
+  Server -> Compose: `docker compose up -d --no-deps\n--no-build --force-recreate SERVICES`
+end
+
+loop каждый созданный container
+  Server -> Compose: Опрос состояния и healthcheck\nдо 24 попыток
+  alt health=healthy или нет healthcheck и state=running
+    Compose --> Server: Сервис принят
+  else state exited/dead или health unhealthy
+    Server -> Compose: `docker logs --tail 300`
+    Backend --> Deploy: Возвращает ошибку
+  end
+end
+
+Backend --> Deploy: Возвращает успех\nбез рестарта зависимостей и без рестарта DB
+
+== Post-deploy ==
+
+alt полный или backend-деплой успешен
+  Deploy -> Post: Запускает post-deploy проверку
+  Post -> Server: SSH: `docker ps --format`
+  Server --> Post: Возвращает таблицу с именем,\nстатусом и образом контейнера
+  Post -> GitHub: Публикует успешный результат задания деплоя
+  GitHub --> Dev: Деплой в продакшен завершен
+else деплой упал или задание деплоя не запускалось
+  Deploy -> GitHub: Помечает ветку деплоя как `failed` или `skipped`
+  GitHub --> Dev: Нужно смотреть логи задания и диагностику
+end
+
+@enduml

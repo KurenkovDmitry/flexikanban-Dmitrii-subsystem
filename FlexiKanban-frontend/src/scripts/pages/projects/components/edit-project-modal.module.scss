@@ -1,0 +1,138 @@
+.avatarSection {
+    padding: 16px;
+    border: 1px dashed var(--border-color);
+    border-radius: 12px;
+    transition: border-color 0.2s;
+}
+
+.avatarSection:hover {
+    border-color: var(--accent-color);
+}
+
+.avatarLayout {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.previewFrame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    padding: 6px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    overflow: hidden;
+    border: 1px solid rgba(var(--accent-color-rgb), 0.16);
+    border-radius: 14px;
+    background-color: var(--text-white);
+}
+
+.previewImage {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 10px;
+}
+
+.previewFileIcon:global(.MuiSvgIcon-root) {
+    font-size: 36px;
+    color: var(--accent-color);
+}
+
+.controlsColumn {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    min-width: 0;
+    gap: 6px;
+    align-items: flex-start;
+}
+
+.sectionTitle:global(.MuiTypography-root) {
+    color: var(--text-color);
+    font-weight: 600;
+}
+
+.fileName:global(.MuiTypography-root) {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--text-color-2);
+    text-overflow: ellipsis;
+}
+
+.statusError:global(.MuiTypography-root) {
+    color: var(--error-text);
+}
+
+.actionsRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dangerButton {
+    text-transform: none;
+}
+
+.removeAvatarButton:global(.MuiButton-root) {
+    color: var(--error-text) !important;
+    text-transform: none !important;
+}
+
+.removeAvatarButton:global(.MuiButton-root:hover) {
+    background-color: var(--danger-surface-subtle) !important;
+}
+
+.hintText:global(.MuiTypography-root) {
+    color: var(--text-color-2);
+    opacity: 0.75;
+}
+
+.hintHidden {
+    display: none !important;
+}
+
+.switch:global(.MuiSwitch-root) :global(.MuiSwitch-switchBase.Mui-checked) {
+    color: var(--favorites-accent-color);
+}
+
+.switch:global(.MuiSwitch-root) :global(.MuiSwitch-switchBase.Mui-checked:hover) {
+    background-color: rgba(var(--favorites-accent-color-rgb), 0.12);
+}
+
+.switch:global(.MuiSwitch-root) :global(.MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track) {
+    background-color: var(--favorites-accent-color);
+}
+
+.switchLabel:global(.MuiTypography-root) {
+    color: var(--text-color);
+}
+
+@media (max-width: 599px) {
+    .avatarLayout {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .previewFrame {
+        align-self: center;
+    }
+
+    .controlsColumn {
+        align-items: stretch;
+    }
+
+    .sectionTitle:global(.MuiTypography-root),
+    .fileName:global(.MuiTypography-root),
+    .statusError:global(.MuiTypography-root),
+    .hintText:global(.MuiTypography-root) {
+        text-align: center;
+    }
+
+    .actionsRow {
+        justify-content: center;
+    }
+}

@@ -1,0 +1,274 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.title {
+    margin: 0;
+    color: var(--text-color-2);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.sectionHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.switchRow:global(.MuiFormControlLabel-root) {
+    align-items: flex-start;
+}
+
+.switch {
+    margin-top: -8px;
+}
+
+.switch :global(.MuiSwitch-switchBase.Mui-checked) {
+    color: var(--accent-color);
+}
+
+.switch :global(.MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track) {
+    background-color: var(--accent-color);
+}
+
+.labelContent {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.icon:global(.MuiSvgIcon-root) {
+    margin-top: 2px;
+    color: var(--accent-color);
+}
+
+.textContent {
+    display: flex;
+    flex-direction: column;
+}
+
+.labelTitle {
+    margin: 0;
+    color: var(--text-color);
+    font-size: 0.875rem;
+}
+
+.labelDescription {
+    margin: 0;
+    color: var(--text-color-2);
+    font-size: 0.75rem;
+}
+
+.inlineLoader,
+.buttonLoader {
+    color: var(--accent-color) !important;
+}
+
+.formGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.field:global(.MuiTextField-root) {
+    min-width: 0;
+}
+
+.field :global(.MuiInputBase-root) {
+    color: var(--text-color);
+    background: var(--secondary-bg);
+    border-radius: 12px;
+    transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.field :global(.MuiInputLabel-root) {
+    color: var(--text-color-2);
+}
+
+.field :global(.MuiInputLabel-root.Mui-focused) {
+    color: var(--accent-color);
+}
+
+.field :global(.MuiInputBase-input),
+.field :global(.MuiSelect-select) {
+    color: var(--text-color);
+    -webkit-text-fill-color: var(--text-color);
+}
+
+.field :global(.MuiSelect-icon) {
+    color: var(--text-color-2);
+}
+
+.field :global(.MuiInputBase-root.Mui-disabled) {
+    background: var(--secondary-bg);
+    opacity: 0.72;
+}
+
+.field :global(.MuiInputBase-input.Mui-disabled),
+.field :global(.MuiSelect-select.Mui-disabled) {
+    color: var(--text-color-2);
+    -webkit-text-fill-color: var(--text-color-2);
+}
+
+.field :global(.MuiOutlinedInput-notchedOutline) {
+    border-color: var(--border-color);
+}
+
+.field :global(.MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline),
+.field :global(.MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline) {
+    border-color: var(--accent-color);
+}
+
+.field :global(.MuiOutlinedInput-root.Mui-focused) {
+    background: var(--accent-surface-soft);
+    box-shadow: 0 0 0 1px var(--accent-surface-strong);
+}
+
+.scopeOption {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.scopeOptionTitle {
+    color: var(--text-color);
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+.scopeOptionDescription {
+    color: var(--text-color-2);
+    font-size: 0.74rem;
+    line-height: 1.25;
+    white-space: normal;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-start;
+}
+
+.actionButton:global(.MuiButton-root),
+.secondaryButton:global(.MuiButton-root) {
+    min-height: 38px;
+    border-radius: 10px;
+    text-transform: none;
+    font-weight: 700;
+}
+
+.actionButton:global(.MuiButton-root) {
+    color: var(--text-white);
+    background: var(--accent-color);
+}
+
+.actionButton:global(.MuiButton-root.Mui-disabled) {
+    color: var(--text-color-2);
+    background: var(--secondary-bg);
+}
+
+.secondaryButton:global(.MuiButton-root) {
+    border-color: var(--accent-color);
+    color: var(--accent-color);
+}
+
+.secondaryButton:global(.MuiButton-root.Mui-disabled) {
+    border-color: var(--border-color);
+    color: var(--text-color-2);
+}
+
+.scopeList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.scopeItem {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--secondary-bg);
+}
+
+.scopeIdentity {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.scopeName {
+    min-width: 0;
+    color: var(--text-color);
+    font-size: 0.78rem;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.scopeDescription {
+    min-width: 0;
+    color: var(--text-color-2);
+    font-size: 0.72rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.scopeMeta {
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--text-color-2);
+    background: var(--accent-surface-soft);
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+
+.deleteScopeButton:global(.MuiIconButton-root) {
+    width: 30px;
+    height: 30px;
+    color: var(--text-color-2);
+    background: transparent;
+}
+
+.deleteScopeButton:global(.MuiIconButton-root:hover) {
+    color: var(--error-color);
+    background: var(--danger-surface-subtle);
+}
+
+.deleteScopeButton:global(.MuiIconButton-root.Mui-disabled) {
+    color: var(--text-color-2);
+    opacity: 0.5;
+}
+
+@media (max-width: 720px) {
+    .formGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .scopeItem {
+        grid-template-columns: 1fr;
+        align-items: flex-start;
+    }
+
+    .scopeDescription {
+        white-space: normal;
+    }
+
+    .scopeMeta {
+        width: fit-content;
+    }
+}

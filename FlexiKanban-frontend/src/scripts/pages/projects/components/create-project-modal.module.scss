@@ -1,0 +1,84 @@
+.avatarSection {
+    padding: 16px;
+    text-align: center;
+    border: 1px dashed var(--border-color);
+    border-radius: 12px;
+    transition: border-color 0.2s;
+}
+
+.avatarSection:hover {
+    border-color: var(--accent-color);
+}
+
+.avatarPreviewRow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+}
+
+.avatarPreviewImage {
+    width: 52px;
+    height: 52px;
+    padding: 6px;
+    box-sizing: border-box;
+    object-fit: contain;
+    border: 1px solid rgba(var(--accent-color-rgb), 0.16);
+    border-radius: 12px;
+    background-color: var(--text-white);
+}
+
+.filePlaceholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border: 1px solid rgba(var(--accent-color-rgb), 0.16);
+    border-radius: 12px;
+    background-color: rgba(var(--accent-color-rgb), 0.08);
+}
+
+.filePlaceholderIcon:global(.MuiSvgIcon-root) {
+    color: var(--accent-color);
+}
+
+.avatarDetails {
+    min-width: 0;
+}
+
+.avatarFileName:global(.MuiTypography-root) {
+    color: var(--text-color);
+}
+
+.deleteAvatarButton {
+    margin-top: 4px;
+    border-radius: 8px;
+}
+
+.avatarHint:global(.MuiTypography-root) {
+    display: block;
+    margin-top: 8px;
+    color: var(--text-color-2);
+    opacity: 0.7;
+}
+
+.switch:global(.MuiSwitch-root) :global(.MuiSwitch-switchBase.Mui-checked) {
+    color: var(--favorites-accent-color);
+}
+
+.switch:global(.MuiSwitch-root) :global(.MuiSwitch-switchBase.Mui-checked:hover) {
+    background-color: rgba(var(--favorites-accent-color-rgb), 0.12);
+}
+
+.switch:global(.MuiSwitch-root) :global(.MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track) {
+    background-color: var(--favorites-accent-color);
+}
+
+.switchLabel:global(.MuiTypography-root) {
+    color: var(--text-color);
+}
+
+.errorText:global(.MuiTypography-root) {
+    color: var(--error-color);
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ source.label }} · Swagger</title>
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+    <link rel="stylesheet" href="{{ url_for('admin.static', filename='css/swagger_embed.css') }}" />
+  </head>
+  <body class="swagger-embed-page" data-spec-url="{{ spec_url }}" data-slug="{{ source.slug }}" data-theme="{{ embed_theme }}">
+    <div class="swagger-toolbar">
+      <label for="auth-token">Bearer токен</label>
+      <input id="auth-token" type="text" placeholder="Bearer ..." autocomplete="off" />
+      <button type="button" id="auth-apply">Применить</button>
+      <button type="button" id="auth-clear" class="secondary">Очистить</button>
+      <span class="swagger-toolbar__hint">Authorization добавляется ко всем запросам.</span>
+    </div>
+
+    <div id="swagger-ui"></div>
+
+    <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+    <script type="module" src="{{ url_for('admin.static', filename='js/swagger/business/swagger_embed_business.js') }}"></script>
+  </body>
+</html>

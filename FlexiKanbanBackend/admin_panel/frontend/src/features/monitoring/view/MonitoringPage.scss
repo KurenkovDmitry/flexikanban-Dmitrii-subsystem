@@ -1,0 +1,68 @@
+@use '../../../shared/styles/abstracts/variables' as *;
+
+.monitoring-page {
+  &__panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: flex-end;
+    align-items: center;
+  }
+
+  &__service-chips,
+  &__swagger-tabs {
+    align-items: center;
+  }
+
+  &__tab-switch {
+    display: inline-flex;
+    gap: 0.35rem;
+    padding: 0.3rem;
+    border-radius: $radius-md;
+    border: 1px solid rgba(var(--color-text-rgb), 0.08);
+    background: rgba(var(--color-panel-rgb), 0.78);
+  }
+
+  &__grafana-links,
+  &__swagger-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  &__link-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0.55rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid rgba(var(--color-accent-rgb), 0.18);
+    background: rgba(var(--color-accent-rgb), 0.1);
+    color: $color-accent;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  &__frame {
+    min-height: min(76vh, 860px);
+  }
+
+  &__logs-preview {
+    min-height: 420px;
+    max-height: min(68vh, 760px);
+  }
+
+  &__swagger-frame {
+    display: grid;
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .monitoring-page {
+    &__panel-actions {
+      justify-content: flex-start;
+    }
+  }
+}

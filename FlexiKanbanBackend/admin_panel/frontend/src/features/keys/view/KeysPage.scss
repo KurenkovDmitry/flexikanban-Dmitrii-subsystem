@@ -1,0 +1,13 @@
+@use '../../../shared/styles/abstracts/variables' as *;
+
+.keys-page {
+  &__value {
+    max-width: 260px;
+    word-break: break-all;
+  }
+
+  &__store-note {
+    margin: 0;
+    color: $color-text-muted;
+  }
+}

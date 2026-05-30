@@ -1,0 +1,176 @@
+@startuml FlexiKanban User Service REST API Code
+namespace FlexiKanbanUserService {
+
+' AuthController: локальный Spring MVC контроллер для /api/users/auth; методы соответствуют эндпоинтам; поля опущены, чтобы сфокусироваться на API.
+class AuthController {
+  - jwtTokenProviderRS: JwtTokenProviderRS
+  - refreshTokenService: RefreshTokenService
+  - cookieUtil: CookieUtil
+  - authenticationManager: AuthenticationManager
+  +login(request: LoginRequest, response: HttpServletResponse): ResponseEntity
+  +refresh(request: HttpServletRequest, response: HttpServletResponse): ResponseEntity
+  +logout(request: HttpServletRequest, response: HttpServletResponse): ResponseEntity
+  +handleBadCredentials(ex: BadCredentialsException): ResponseEntity
+}
+
+' UserController: локальный Spring MVC контроллер для /api/users; регистрация/подтверждение/восстановление; поля опущены.
+class UserController {
+  - userService: UserService
+  +register(request: RegisterRequest, response: HttpServletResponse): ResponseEntity
+  +confirm(token: String): ResponseEntity
+  +forgotPassword(request: ForgotPasswordRequest): ResponseEntity
+}
+
+' ProfileController: локальный Spring MVC контроллер для /api/users/profile; чтение/обновление профиля; поля опущены.
+class ProfileController {
+  - profileService: ProfileService
+  +getCurrentUser(): ResponseEntity
+  +updateUser(request: UpdateUserRequest): ResponseEntity
+  +updateUserWithAvatar(request: UpdateUserRequest, avatar: MultipartFile): ResponseEntity
+}
+
+' AvatarController: локальный Spring MVC контроллер, отдаёт файлы аватаров; поля опущены.
+class AvatarController {
+  - avatarStorageService: AvatarStorageService
+  +getAvatar(userId: UUID, fileName: String): ResponseEntity
+}
+
+' LoginRequest: локальный DTO, биндинг JSON тела.
+class LoginRequest {
+  +email: String;
+  +password: String
+}
+
+' RegisterRequest: локальный DTO для регистрации.
+class RegisterRequest {
++name: String;
++email: String;
++password: String
+}
+
+' RegisterResponse: локальный DTO с сообщением результата.
+class RegisterResponse {
++message: String
+}
+
+' ForgotPasswordRequest: локальный DTO для запроса восстановления пароля.
+class ForgotPasswordRequest {
++email: String
+}
+
+' UpdateUserRequest: локальный DTO для обновления профиля.
+class UpdateUserRequest {
++name: String;
++password: String;
++avatarUrl: String
+}
+
+' UpdateUserResponse: локальный DTO с результатом обновления.
+class UpdateUserResponse {
++success: boolean;
++message: String
+}
+
+' UserProfileResponse: локальный DTO для просмотра профиля.
+class UserProfileResponse {
++id: UUID;
++email: String;
++name: String;
++avatarUrl: String
+}
+
+' JwtResponse: локальный DTO для access token.
+class JwtResponse {
++accessToken: String
+}
+
+' UserService: локальный сервис; детали в диаграмме user-logic.
+class UserService {
+  +register(request: RegisterRequest): void
+  +confirmToken(token: String): void
+  +forgotPassword(email: String): void
+}
+
+' ProfileService: локальный сервис; детали в диаграмме user-logic.
+class ProfileService {
+  +getCurrentProfile(): UserProfileResponse
+  +updateUser(request: UpdateUserRequest): AppUser
+}
+
+' AvatarStorageService: локальный сервис; детали в диаграмме user-logic.
+class AvatarStorageService {
+  +loadAvatar(userId: UUID, fileName: String): AvatarFile
+}
+
+' RefreshTokenService: локальный сервис; детали в диаграмме security.
+class RefreshTokenService {
+  +verifyRefreshToken(token: String): RefreshToken
+  +rotateRefreshToken(oldToken: RefreshToken): RefreshToken
+}
+
+' JwtTokenProviderRS: локальный компонент; детали в диаграмме security.
+class JwtTokenProviderRS {
+  +createAccessToken(subject: String, claims: Map): String
+}
+
+' CookieUtil: локальный helper для refresh cookie.
+class CookieUtil {
+  +addRefreshTokenCookie(response: HttpServletResponse, token: String): void
+  +getRefreshTokenFromCookie(request: HttpServletRequest): String
+}
+
+' AuthenticationManager: тип Spring Security; внутренности опущены.
+class AuthenticationManager {
+  +authenticate(auth: Authentication): Authentication
+}
+
+' AppUser: локальная JPA сущность пользователя.
+class AppUser {
+  - id: UUID
+  - name: String
+  - avatarUrl: String
+  - locked: boolean
+  - enable: boolean
+}
+
+' RefreshToken: локальная JPA сущность refresh токена.
+class RefreshToken {
+  - id: UUID
+  - token: String
+  - email: String
+  - expiryDate: Instant
+}
+
+' AvatarFile: объект результата загрузки аватара.
+class AvatarFile {
+  - resource: Resource
+  - contentType: String
+}
+
+AuthController --> AuthenticationManager
+AuthController --> JwtTokenProviderRS
+AuthController --> RefreshTokenService
+AuthController --> CookieUtil
+AuthController --> LoginRequest
+AuthController --> JwtResponse
+
+UserController --> UserService
+UserController --> RegisterRequest
+UserController --> RegisterResponse
+UserController --> ForgotPasswordRequest
+AuthenticationManager --> UserService
+
+ProfileController --> ProfileService
+ProfileController --> UpdateUserRequest
+ProfileController --> UpdateUserResponse
+ProfileController --> UserProfileResponse
+ProfileService --> AvatarStorageService
+
+AvatarController --> AvatarStorageService
+UserService --> AppUser
+ProfileService --> AppUser
+RefreshTokenService --> RefreshToken
+AvatarStorageService --> AvatarFile
+
+}
+@enduml

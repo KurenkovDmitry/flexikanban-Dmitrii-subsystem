@@ -1,0 +1,19 @@
+@startuml FlexiKanban email-sender Components
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Boundary(sender, "email-sender (Spring Boot)") {
+    Component(consumerJson, "EmailKafkaConsumer (json)", "@KafkaListener", "Читает email-priority, десериализует JSON EmailMessage")
+    Component(consumerProto, "EmailKafkaConsumer (proto)", "@KafkaListener", "Читает email-proto, десериализует EmailPayload2")
+    Component(emailSvc, "EmailSender", "Service", "Round-robin SMTP отправка с несколькими аккаунтами")
+}
+
+Container_Ext(kafkaCore, "Kafka (core)", "Kafka", "email-priority, email-proto")
+System_Ext(smtp, "SMTP провайдеры", "SMTP", "Gmail/иное")
+
+Rel(kafkaCore, consumerJson, "Kafka messages")
+Rel(kafkaCore, consumerProto, "Kafka messages")
+Rel(consumerJson, emailSvc, "Отправка писем")
+Rel(consumerProto, emailSvc, "Отправка писем")
+Rel(emailSvc, smtp, "SMTP отправка")
+
+@enduml

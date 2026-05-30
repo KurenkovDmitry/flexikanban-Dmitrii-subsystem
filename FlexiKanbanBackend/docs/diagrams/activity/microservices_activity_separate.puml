@@ -1,0 +1,39 @@
+@startuml
+' Индексный лист для набора отдельных activity-схем.
+' Рендерить сами схемы нужно из файлов:
+' user_service_activity.puml
+' project_service_activity.puml
+' moderation_service_activity.puml
+' notification_service_activity.puml
+' email_subsystem_activity.puml
+' admin_panel_activity.puml
+
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 15
+skinparam dpi 180
+skinparam monochrome true
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ArrowColor black
+skinparam TitleFontStyle bold
+skinparam TitleFontSize 18
+
+title Набор отдельных диаграмм деятельности для листа A1
+
+start
+:A1 user-service:\nрегистрация, подтверждение email,\nвход, refresh, выход, профиль,\nсессии, забыли пароль, outbox sync;
+:A2 project-service:\nпроекты, доски, колонки, задачи,\nфайлы, приглашения, модерация,\nкандидаты уведомлений;
+:A3 moderation-service:\nтекст, изображения, правила админки,\nmoderation_state, повторная проверка;
+:A4 notification-service:\nнастройки пользователя, notices,\nплановое сканирование, gRPC candidates,\nemail-proto;
+:A5 email-service/email-sender:\nemail-priority, email-proto,\nвалидация, маршрутизация SMTP,\nрезервный SMTP, ручное подтверждение;
+:A6 admin-panel:\nSSO/owner, пользователи, права,\nмодерация, уведомления, email,\nмониторинг, документация, БД;
+stop
+
+legend bottom
+  Этот файл является оглавлением. Для печати на одном A1 разместить SVG/PDF,
+  полученные из шести отдельных PUML-файлов, сеткой 2 x 3.
+endlegend
+@enduml

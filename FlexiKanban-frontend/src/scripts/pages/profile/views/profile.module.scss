@@ -1,0 +1,136 @@
+@use '../../../../css/parametrs/parametrs' as *;
+@use '../../../../css/parametrs/basic-mixins' as *;
+
+.page {
+    display: flex;
+    justify-content: center;
+    padding: 40px 20px;
+    min-height: calc(var(--app-shell-viewport-height) - 80px);
+}
+
+.card {
+    @include card-style;
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    max-width: 600px;
+    padding: 40px;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    box-shadow: var(--card-shadow);
+}
+
+.header {
+    margin-bottom: 32px;
+    text-align: center;
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 800;
+    background: var(--title-gradient);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.tabs:global(.MuiTabs-root) {
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.tabs :global(.MuiTabs-indicator) {
+    background-color: var(--accent-color);
+}
+
+.tab:global(.MuiTab-root) {
+    color: var(--text-color-2);
+    font-weight: 500;
+    text-transform: none;
+}
+
+.tab:global(.MuiTab-root.Mui-selected) {
+    color: var(--accent-color);
+    font-weight: 700;
+}
+
+.tabsContent {
+    padding-top: 20px;
+}
+
+.mobileTabIndicator {
+    display: none;
+}
+
+.mobileTabIndicator__dot {
+    padding: 0;
+    width: 8px;
+    height: 8px;
+    border: none;
+    border-radius: 999px;
+    background: var(--border-color);
+    cursor: pointer;
+    transition: width 0.25s ease, background 0.25s ease, opacity 0.25s ease;
+    opacity: 0.7;
+}
+
+.mobileTabIndicator__dot:hover {
+    opacity: 1;
+}
+
+.mobileTabIndicator__dot:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+}
+
+.mobileTabIndicator__dot--active {
+    width: 24px;
+    background: var(--accent-color);
+    opacity: 1;
+}
+
+.page :global(.MuiOutlinedInput-root) {
+    border-radius: 12px;
+}
+
+.page :global(.MuiOutlinedInput-root fieldset) {
+    border-color: var(--border-color);
+    transition: border-color 0.2s;
+}
+
+.page :global(.MuiOutlinedInput-root:hover fieldset) {
+    border-color: var(--accent-color);
+}
+
+.page :global(.MuiOutlinedInput-root.Mui-focused fieldset) {
+    border-color: var(--accent-color);
+    border-width: 2px;
+}
+
+.page :global(.MuiInputLabel-root) {
+    color: var(--text-color-2);
+}
+
+.page :global(.MuiInputLabel-root.Mui-focused) {
+    color: var(--accent-color);
+}
+
+.page :global(.MuiInputBase-input) {
+    color: var(--text-color);
+}
+
+@media (max-width: 600px) {
+    .card {
+        padding: 24px;
+    }
+
+    .mobileTabIndicator {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 0 4px;
+    }
+}

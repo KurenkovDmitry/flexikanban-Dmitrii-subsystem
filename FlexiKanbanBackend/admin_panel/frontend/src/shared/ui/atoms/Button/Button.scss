@@ -1,0 +1,58 @@
+@use '../../../styles/abstracts/variables' as *;
+@use '../../../styles/abstracts/mixins' as *;
+
+.ui-button {
+  @include button-reset;
+
+  min-height: 44px;
+  padding: 0.85rem 1rem;
+  border-radius: $radius-md;
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 700;
+  transition:
+    transform $duration-fast ease,
+    border-color $duration-fast ease,
+    background-color $duration-fast ease,
+    color $duration-fast ease,
+    box-shadow $duration-fast ease;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  &--sm {
+    min-height: 36px;
+    padding: 0.58rem 0.85rem;
+    border-radius: 14px;
+    font-size: 0.86rem;
+  }
+
+  &--primary {
+    background: $color-accent;
+    color: $color-text-on-accent;
+    box-shadow: $shadow-soft;
+  }
+
+  &--secondary {
+    background: rgba(var(--color-panel-rgb), 0.76);
+    color: $color-text;
+    border-color: rgba(var(--color-text-rgb), 0.08);
+  }
+
+  &--ghost {
+    background: transparent;
+    color: $color-text-muted;
+    border-color: rgba(var(--color-text-rgb), 0.08);
+  }
+
+  &--danger {
+    background: $color-danger;
+    color: $color-text-on-accent;
+  }
+}

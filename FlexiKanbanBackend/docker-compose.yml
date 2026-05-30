@@ -1,0 +1,960 @@
+x-logging: &default-logging
+  driver: ${DOCKER_LOG_DRIVER:-json-file}
+  options:
+    max-size: ${DOCKER_LOG_MAX_SIZE:-10m}
+    max-file: ${DOCKER_LOG_MAX_FILE:-3}
+
+x-loki-logging-options: &loki-logging-options
+  loki-url: ${DOCKER_LOKI_URL:-http://loki:3100/loki/api/v1/push}
+  loki-retries: ${DOCKER_LOKI_RETRIES:-5}
+  loki-batch-size: ${DOCKER_LOKI_BATCH_SIZE:-400}
+  loki-timeout: ${DOCKER_LOKI_TIMEOUT:-10s}
+
+services:
+  # --------------------------
+  # Infrastructure
+  # --------------------------
+  zookeeper:
+    image: bitnami/zookeeper:3.9
+    environment:
+      ALLOW_ANONYMOUS_LOGIN: "yes"
+    ports:
+      - "127.0.0.1:2181:2181"
+    volumes:
+      - zookeeper-data:/bitnami/zookeeper
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  kafka:
+    image: bitnami/kafka:3.7
+    ports:
+      - "127.0.0.1:9092:9092"
+    environment:
+      KAFKA_BROKER_ID: "1"
+      KAFKA_CFG_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_CFG_DEFAULT_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_CFG_MIN_INSYNC_REPLICAS: "1"
+      KAFKA_CFG_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+      KAFKA_CFG_NUM_PARTITIONS: ${KAFKA_NUM_PARTITIONS:-1}
+      KAFKA_CFG_LOG_RETENTION_HOURS: ${KAFKA_TOPIC_RETENTION_HOURS:-72}
+      KAFKA_CFG_LOG_RETENTION_BYTES: ${KAFKA_TOPIC_RETENTION_BYTES:-2147483648}
+      KAFKA_CFG_LOG_SEGMENT_BYTES: ${KAFKA_LOG_SEGMENT_BYTES:-268435456}
+      KAFKA_CFG_MESSAGE_MAX_BYTES: ${KAFKA_MESSAGE_MAX_BYTES:-1048576}
+      KAFKA_CFG_REPLICA_FETCH_MAX_BYTES: ${KAFKA_REPLICA_FETCH_MAX_BYTES:-2097152}
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+      KAFKA_CFG_LOG_LEVEL: WARN
+    depends_on:
+      - zookeeper
+    volumes:
+      - kafka-data:/bitnami/kafka
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  kafka-sync:
+    image: bitnami/kafka:3.7
+    ports:
+      - "127.0.0.1:9094:9092"
+    environment:
+      KAFKA_BROKER_ID: "2"
+      KAFKA_CFG_ZOOKEEPER_CONNECT: zookeeper:2181/kafka-sync
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka-sync:9092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_CFG_DEFAULT_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_CFG_MIN_INSYNC_REPLICAS: "1"
+      KAFKA_CFG_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+      KAFKA_CFG_NUM_PARTITIONS: ${KAFKA_NUM_PARTITIONS:-1}
+      KAFKA_CFG_LOG_RETENTION_HOURS: ${KAFKA_TOPIC_RETENTION_HOURS:-72}
+      KAFKA_CFG_LOG_RETENTION_BYTES: ${KAFKA_TOPIC_RETENTION_BYTES:-2147483648}
+      KAFKA_CFG_LOG_SEGMENT_BYTES: ${KAFKA_LOG_SEGMENT_BYTES:-268435456}
+      KAFKA_CFG_MESSAGE_MAX_BYTES: ${KAFKA_MESSAGE_MAX_BYTES:-1048576}
+      KAFKA_CFG_REPLICA_FETCH_MAX_BYTES: ${KAFKA_REPLICA_FETCH_MAX_BYTES:-2097152}
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+      KAFKA_CFG_LOG_LEVEL: WARN
+    depends_on:
+      - zookeeper
+    volumes:
+      - kafka-sync-data:/bitnami/kafka
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  kafka-chat:
+    image: bitnami/kafka:3.7
+    ports:
+      - "127.0.0.1:9096:9092"
+    environment:
+      KAFKA_BROKER_ID: "3"
+      KAFKA_CFG_ZOOKEEPER_CONNECT: zookeeper:2181/kafka-chat
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka-chat:9092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_CFG_DEFAULT_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_CFG_MIN_INSYNC_REPLICAS: "1"
+      KAFKA_CFG_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+      KAFKA_CFG_NUM_PARTITIONS: ${KAFKA_NUM_PARTITIONS:-1}
+      KAFKA_CFG_LOG_RETENTION_HOURS: ${KAFKA_TOPIC_RETENTION_HOURS:-72}
+      KAFKA_CFG_LOG_RETENTION_BYTES: ${KAFKA_TOPIC_RETENTION_BYTES:-2147483648}
+      KAFKA_CFG_LOG_SEGMENT_BYTES: ${KAFKA_LOG_SEGMENT_BYTES:-268435456}
+      KAFKA_CFG_MESSAGE_MAX_BYTES: ${KAFKA_MESSAGE_MAX_BYTES:-1048576}
+      KAFKA_CFG_REPLICA_FETCH_MAX_BYTES: ${KAFKA_REPLICA_FETCH_MAX_BYTES:-2097152}
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+      KAFKA_CFG_LOG_LEVEL: WARN
+    depends_on:
+      - zookeeper
+    volumes:
+      - kafka-chat-data:/bitnami/kafka
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  kafka-moderation:
+    image: bitnami/kafka:3.7
+    ports:
+      - "127.0.0.1:9097:9092"
+    environment:
+      KAFKA_BROKER_ID: "4"
+      KAFKA_CFG_ZOOKEEPER_CONNECT: zookeeper:2181/kafka-moderation
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka-moderation:9092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_CFG_DEFAULT_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_CFG_MIN_INSYNC_REPLICAS: "1"
+      KAFKA_CFG_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+      KAFKA_CFG_NUM_PARTITIONS: ${KAFKA_NUM_PARTITIONS:-1}
+      KAFKA_CFG_LOG_RETENTION_HOURS: ${KAFKA_TOPIC_RETENTION_HOURS:-72}
+      KAFKA_CFG_LOG_RETENTION_BYTES: ${KAFKA_TOPIC_RETENTION_BYTES:-2147483648}
+      KAFKA_CFG_LOG_SEGMENT_BYTES: ${KAFKA_LOG_SEGMENT_BYTES:-268435456}
+      KAFKA_CFG_MESSAGE_MAX_BYTES: ${KAFKA_MESSAGE_MAX_BYTES:-1048576}
+      KAFKA_CFG_REPLICA_FETCH_MAX_BYTES: ${KAFKA_REPLICA_FETCH_MAX_BYTES:-2097152}
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+      KAFKA_CFG_LOG_LEVEL: WARN
+    depends_on:
+      - zookeeper
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    volumes:
+      - kafka-moderation-data:/bitnami/kafka
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.7.0
+    ports:
+      - "127.0.0.1:8085:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: PLAINTEXT://kafka:9092
+    depends_on:
+      - kafka
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  cassandra:
+    image: cassandra:4.1
+    environment:
+      CASSANDRA_CLUSTER_NAME: flexikanban
+      CASSANDRA_LISTEN_ADDRESS: flexikanban-cassandra
+      CASSANDRA_BROADCAST_ADDRESS: flexikanban-cassandra
+      CASSANDRA_RPC_ADDRESS: 0.0.0.0
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+    ports:
+      - "127.0.0.1:9042:9042"
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh 127.0.0.1 9042 -e 'DESCRIBE KEYSPACES' >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      monitoring-net:
+        aliases:
+          - flexikanban-cassandra
+
+  user-service-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${USER_SERVICE_DB_NAME:-${DB_SERVICE_USER_DB_NAME:-flexikanban_users}}
+      POSTGRES_USER: ${USER_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}}
+      POSTGRES_PASSWORD: ${USER_SERVICE_DB_PASSWORD:-${DB_SERVICE_DB_PASSWORD:-postgres}}
+    ports:
+      - "127.0.0.1:${USER_SERVICE_DB_HOST_PORT:-5451}:5432"
+    volumes:
+      - user-service-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${USER_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}} -d ${USER_SERVICE_DB_NAME:-${DB_SERVICE_USER_DB_NAME:-flexikanban_users}}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  project-service-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${PROJECT_SERVICE_DB_NAME:-${DB_SERVICE_PROJECT_DB_NAME:-flexikanban_projects}}
+      POSTGRES_USER: ${PROJECT_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}}
+      POSTGRES_PASSWORD: ${PROJECT_SERVICE_DB_PASSWORD:-${DB_SERVICE_DB_PASSWORD:-postgres}}
+    ports:
+      - "127.0.0.1:${PROJECT_SERVICE_DB_HOST_PORT:-5452}:5432"
+    volumes:
+      - project-service-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PROJECT_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}} -d ${PROJECT_SERVICE_DB_NAME:-${DB_SERVICE_PROJECT_DB_NAME:-flexikanban_projects}}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  notification-service-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${NOTIFICATION_SERVICE_DB_NAME:-${DB_SERVICE_NOTIFICATION_DB_NAME:-flexikanban_notifications}}
+      POSTGRES_USER: ${NOTIFICATION_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}}
+      POSTGRES_PASSWORD: ${NOTIFICATION_SERVICE_DB_PASSWORD:-${DB_SERVICE_DB_PASSWORD:-postgres}}
+    ports:
+      - "127.0.0.1:${NOTIFICATION_SERVICE_DB_HOST_PORT:-5453}:5432"
+    volumes:
+      - notification-service-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${NOTIFICATION_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}} -d ${NOTIFICATION_SERVICE_DB_NAME:-${DB_SERVICE_NOTIFICATION_DB_NAME:-flexikanban_notifications}}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  moderation-service-db:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MODERATION_MONGO_USER:-moderation}
+      MONGO_INITDB_ROOT_PASSWORD: ${MODERATION_MONGO_PASSWORD:-moderation}
+      MONGO_INITDB_DATABASE: ${MODERATION_MONGO_DATABASE:-${MODERATION_SERVICE_DB_NAME:-${DB_SERVICE_MODERATION_DB_NAME:-moderation}}}
+    ports:
+      - "127.0.0.1:${MODERATION_SERVICE_DB_HOST_PORT:-27054}:27017"
+    volumes:
+      - moderation-service-db-data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username ${MODERATION_MONGO_USER:-moderation} --password ${MODERATION_MONGO_PASSWORD:-moderation} --authenticationDatabase admin --eval \"db.adminCommand({ ping: 1 }).ok\" | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  # --------------------------
+  # Работа с пользователем
+  # --------------------------
+  user-service:
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+      args:
+        MAVEN_REPO_URL: ${USER_SERVICE_MAVEN_REPO_URL:-https://repo.maven.apache.org/maven2}
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9093:9093"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${USER_SERVICE_DB_HOST:-user-service-db}:${USER_SERVICE_DB_PORT:-5432}/${USER_SERVICE_DB_NAME:-${DB_SERVICE_USER_DB_NAME:-flexikanban_users}}
+      SPRING_DATASOURCE_USERNAME: ${USER_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}}
+      SPRING_DATASOURCE_PASSWORD: ${USER_SERVICE_DB_PASSWORD:-${DB_SERVICE_DB_PASSWORD:-postgres}}
+      GRPC_PORT: 9093
+      EMAIL_SERVICE_HOST: email-service
+      EMAIL_SERVICE_PORT: 9091
+      KAFKA_BOOTSTRAP_SERVERS: kafka-sync:9092
+      KAFKA_SYNC_BOOTSTRAP_SERVERS: kafka-sync:9092
+      KAFKA_USER_SYNC_CONSUMER_GROUP_ID: ${KAFKA_USER_SYNC_CONSUMER_GROUP_ID:-user-service}
+      KAFKA_USER_SYNC_MAX_POLL_RECORDS: ${KAFKA_USER_SYNC_MAX_POLL_RECORDS:-10}
+      KAFKA_USER_SYNC_PRODUCER_RETRIES: ${KAFKA_USER_SYNC_PRODUCER_RETRIES:-100}
+      KAFKA_USER_SYNC_TX_PREFIX: ${KAFKA_USER_SYNC_TX_PREFIX:-user-sync-tx-}
+      SPRING_PROFILES_ACTIVE: ${USER_SERVICE_PROFILES:-prod,monitoring}
+      MONITORING_ROOT_LOG_LEVEL: ${MONITORING_ROOT_LOG_LEVEL:-INFO}
+      JWT_ISSUER: ${JWT_ISSUER:-http://user-service:8080}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-flexikanban-services}
+      JWT_KEY_ID: ${JWT_KEY_ID:-}
+      USER_INTERNAL_API_TOKEN: ${USER_INTERNAL_API_TOKEN:-}
+      USER_INTERNAL_ADMIN_ROLE_TOKEN: ${USER_INTERNAL_ADMIN_ROLE_TOKEN:-}
+      ADMIN_PANEL_REQUEST_SIGNING_SECRET: ${ADMIN_PANEL_REQUEST_SIGNING_SECRET:-}
+      USER_CONFIRM_PUBLIC_BASE_URL: ${USER_CONFIRM_PUBLIC_BASE_URL:-http://95.174.95.196}
+      USER_CONFIRM_REDIRECT_URL: ${USER_CONFIRM_REDIRECT_URL:-http://95.174.95.196/}
+      LOGGING_LOKI_URL: ${USER_SERVICE_LOGGING_LOKI_URL:-http://loki:3100/loki/api/v1/push}
+      AVATAR_STORAGE_LOCATION: ${AVATAR_STORAGE_LOCATION:-/var/lib/user-service/avatars}
+    depends_on:
+      user-service-db:
+        condition: service_healthy
+      kafka-sync:
+        condition: service_started
+      email-service:
+        condition: service_started
+    volumes:
+      - user-service-avatars:/var/lib/user-service/avatars
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      monitoring-net:
+        aliases:
+          - flexikanban-user-service
+
+  # --------------------------
+  # Отправка уведомлений на почту
+  # --------------------------
+  email-service:
+    build:
+      context: ./email-service
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:9091:9091"
+    environment:
+      EMAIL_USERNAME: ${EMAIL_USERNAME}
+      EMAIL_PASSWORD: ${EMAIL_PASSWORD}
+      GRPC_PORT: 9091
+      AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-http://user-service:8080}
+      AUTH_JWT_AUDIENCE: ${AUTH_JWT_AUDIENCE:-flexikanban-services}
+      AUTH_JWT_JWKS_URL: ${AUTH_JWT_JWKS_URL:-http://user-service:8080/.well-known/jwks.json}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_EMAIL_PRIORITY_TOPIC: ${KAFKA_EMAIL_PRIORITY_TOPIC:-email-priority}
+      SPRING_PROFILES_ACTIVE: ${EMAIL_SERVICE_PROFILES:-prod,monitoring}
+      MONITORING_ROOT_LOG_LEVEL: ${MONITORING_ROOT_LOG_LEVEL:-INFO}
+      LOGGING_LOKI_URL: ${EMAIL_SERVICE_LOGGING_LOKI_URL:-http://loki:3100/loki/api/v1/push}
+    depends_on:
+      - kafka
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      monitoring-net:
+        aliases:
+          - flexikanban-email-service
+
+  email-sender:
+    build:
+      context: ./email-sender
+      dockerfile: Dockerfile
+    environment:
+      EMAIL_ACCOUNTS: ${EMAIL_ACCOUNTS}
+      AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-http://user-service:8080}
+      AUTH_JWT_AUDIENCE: ${AUTH_JWT_AUDIENCE:-flexikanban-services}
+      AUTH_JWT_JWKS_URL: ${AUTH_JWT_JWKS_URL:-http://user-service:8080/.well-known/jwks.json}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_EMAIL_PRIORITY_TOPIC: ${KAFKA_EMAIL_PRIORITY_TOPIC:-email-priority}
+      KAFKA_EMAIL_PROTO_TOPIC: ${KAFKA_EMAIL_PROTO_TOPIC:-email-proto}
+      EMAIL_PRIORITY_ACCOUNT_INDEX: ${EMAIL_PRIORITY_ACCOUNT_INDEX:-0}
+      EMAIL_PROTO_ACCOUNT_INDEX: ${EMAIL_PROTO_ACCOUNT_INDEX:-1}
+      KAFKA_EMAIL_PRIORITY_CONCURRENCY: ${KAFKA_EMAIL_PRIORITY_CONCURRENCY:-1}
+      KAFKA_EMAIL_PROTO_CONCURRENCY: ${KAFKA_EMAIL_PROTO_CONCURRENCY:-1}
+      KAFKA_EMAIL_MAX_POLL_RECORDS: ${KAFKA_EMAIL_MAX_POLL_RECORDS:-5}
+      SPRING_KAFKA_PROPERTIES_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      SPRING_PROFILES_ACTIVE: ${EMAIL_SENDER_PROFILES:-prod,monitoring}
+      MONITORING_ROOT_LOG_LEVEL: ${MONITORING_ROOT_LOG_LEVEL:-INFO}
+      LOGGING_LOKI_URL: ${EMAIL_SENDER_LOGGING_LOKI_URL:-http://loki:3100/loki/api/v1/push}
+    depends_on:
+      - kafka
+      - schema-registry
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  # --------------------------
+  # Основной блок проекта и чаты
+  # --------------------------
+  project-service:
+    build:
+      context: ./project-service-main
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      HTTP_ADDR: :8082
+      PROJECT_GRPC_ENABLED: ${PROJECT_GRPC_ENABLED:-true}
+      PROJECT_GRPC_ADDR: ${PROJECT_GRPC_ADDR:-:9094}
+      PROJECT_GRPC_ENABLE_REFLECTION: ${PROJECT_GRPC_ENABLE_REFLECTION:-true}
+      AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-http://user-service:8080}
+      AUTH_JWT_AUDIENCE: ${AUTH_JWT_AUDIENCE:-flexikanban-services}
+      AUTH_JWT_JWKS_URL: ${AUTH_JWT_JWKS_URL:-http://user-service:8080/.well-known/jwks.json}
+      AUTH_JWT_PUBLIC_KEY_PEM: ${AUTH_JWT_PUBLIC_KEY_PEM:-}
+      AUTH_JWT_JWKS_CACHE_TTL: ${AUTH_JWT_JWKS_CACHE_TTL:-10m}
+      AUTH_JWT_HTTP_TIMEOUT: ${AUTH_JWT_HTTP_TIMEOUT:-3s}
+      PROJECT_AUTH_INTERNAL_TOKEN: ${PROJECT_AUTH_INTERNAL_TOKEN:-}
+      ADMIN_PANEL_REQUEST_SIGNING_SECRET: ${ADMIN_PANEL_REQUEST_SIGNING_SECRET:-}
+      PROJECT_USER_SERVICE_BASE_URL: ${PROJECT_USER_SERVICE_BASE_URL:-${USER_SERVICE_BASE_URL:-http://user-service:8080}}
+      PROJECT_USER_INTERNAL_API_TOKEN: ${PROJECT_USER_INTERNAL_API_TOKEN:-${USER_INTERNAL_API_TOKEN:-}}
+      USER_SAFE_MODE_CACHE_TTL: ${USER_SAFE_MODE_CACHE_TTL:-${USER_SERVICE_SAFE_MODE_CACHE_TTL:-5s}}
+      POSTGRES_DSN: postgres://${PROJECT_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}}:${PROJECT_SERVICE_DB_PASSWORD:-${DB_SERVICE_DB_PASSWORD:-postgres}}@${PROJECT_SERVICE_DB_HOST:-project-service-db}:${PROJECT_SERVICE_DB_PORT:-5432}/${PROJECT_SERVICE_DB_NAME:-${DB_SERVICE_PROJECT_DB_NAME:-flexikanban_projects}}?sslmode=disable
+      PROJECT_REDIS_ADDR: ${PROJECT_REDIS_ADDR:-project-service-redis:6379}
+      PROJECT_REDIS_PASSWORD: ${PROJECT_REDIS_PASSWORD:-}
+      PROJECT_REDIS_DB: ${PROJECT_REDIS_DB:-0}
+      PROJECT_REDIS_TTL: ${PROJECT_REDIS_TTL:-5m}
+      PROJECT_CHAT_SERVICE_GRPC_ADDR: ${PROJECT_CHAT_SERVICE_GRPC_ADDR:-chat-service:9095}
+      PROJECT_CHAT_SERVICE_URL: ${PROJECT_CHAT_SERVICE_URL:-http://chat-service:8086}
+      PROJECT_CHAT_SERVICE_INTERNAL_TOKEN: ${PROJECT_CHAT_SERVICE_INTERNAL_TOKEN:-${CHAT_INTERNAL_TOKEN}}
+      PROJECT_CHAT_SERVICE_TIMEOUT: ${PROJECT_CHAT_SERVICE_TIMEOUT:-3s}
+      PROJECT_USER_CHAT_INVITE_BASE_URL: ${PROJECT_USER_CHAT_INVITE_BASE_URL:-${FRONTEND_BASE_URL:-http://95.174.95.196}/friends/invite}
+      USER_SYNC_MODE: ${USER_SYNC_MODE:-kafka}
+      USER_SYNC_GRPC_TARGET: ${USER_SYNC_GRPC_TARGET:-user-service:9093}
+      USER_SYNC_GRPC_REQUEST_TIMEOUT: ${USER_SYNC_GRPC_REQUEST_TIMEOUT:-10s}
+      USER_SYNC_GRPC_POLL_INTERVAL: ${USER_SYNC_GRPC_POLL_INTERVAL:-30s}
+      USER_SYNC_GRPC_FULL_SYNC_ON_START: ${USER_SYNC_GRPC_FULL_SYNC_ON_START:-true}
+      KAFKA_USER_SYNC_BOOTSTRAP_SERVERS: ${KAFKA_USER_SYNC_BOOTSTRAP_SERVERS:-kafka-sync:9092}
+      KAFKA_USER_SYNC_TOPIC: ${KAFKA_USER_SYNC_TOPIC:-user-sync-topic}
+      KAFKA_USER_SYNC_ACK_TOPIC: ${KAFKA_USER_SYNC_ACK_TOPIC:-user-sync-response-topic}
+      KAFKA_USER_SYNC_GROUP_ID: ${KAFKA_USER_SYNC_GROUP_ID:-project-service-user-sync}
+      CHAT_SYNC_MODE: ${CHAT_SYNC_MODE:-kafka}
+      KAFKA_CHAT_BOOTSTRAP_SERVERS: ${KAFKA_CHAT_BOOTSTRAP_SERVERS:-kafka-chat:9092}
+      KAFKA_CHAT_TOPIC: ${KAFKA_CHAT_TOPIC:-chat-events}
+      KAFKA_CHAT_GROUP_ID: ${KAFKA_CHAT_GROUP_ID:-project-service-chat-sync}
+      KAFKA_CHAT_RECENT_LIMIT: ${KAFKA_CHAT_RECENT_LIMIT:-20}
+      MODERATION_ENABLED: ${MODERATION_ENABLED:-true}
+      PROJECT_MODERATION_KAFKA_BROKERS: ${PROJECT_MODERATION_KAFKA_BROKERS:-kafka-moderation:9092}
+      PROJECT_MODERATION_KAFKA_JOBS_TOPIC: ${PROJECT_MODERATION_KAFKA_JOBS_TOPIC:-moderation-project-jobs}
+      PROJECT_MODERATION_KAFKA_RESULTS_TOPIC: ${PROJECT_MODERATION_KAFKA_RESULTS_TOPIC:-moderation-project-results}
+      PROJECT_MODERATION_KAFKA_GROUP_ID: ${PROJECT_MODERATION_KAFKA_GROUP_ID:-project-service-moderation-results}
+      PROJECT_MODERATION_KAFKA_PARTITIONS: ${PROJECT_MODERATION_KAFKA_PARTITIONS:-6}
+      MODERATION_SOURCE_SERVICE: project-service
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+      WS_TOKEN_SECRET: ${PROJECT_WS_TOKEN_SECRET}
+      WS_INTERNAL_TOKEN: ${PROJECT_WS_INTERNAL_TOKEN}
+      NOTIFICATION_INTERNAL_TOKEN: ${NOTIFICATION_INTERNAL_TOKEN}
+      WS_TOKEN_TTL: ${WS_TOKEN_TTL:-60s}
+      WS_TOKEN_SINGLE_USE: ${WS_TOKEN_SINGLE_USE:-true}
+      INVITE_BASE_URL: ${INVITE_BASE_URL}
+      INVITE_TOKEN_TTL: ${INVITE_TOKEN_TTL:-72h}
+      KAFKA_EMAIL_BOOTSTRAP_SERVERS: ${KAFKA_EMAIL_BOOTSTRAP_SERVERS:-kafka:9092}
+      KAFKA_EMAIL_TOPIC: ${KAFKA_EMAIL_TOPIC:-email-proto}
+      SCHEMA_REGISTRY_URL: ${SCHEMA_REGISTRY_URL:-http://schema-registry:8081}
+      FILES_PATH: ${PROJECT_FILES_PATH:-/var/lib/project-service/files}
+    depends_on:
+      project-service-db:
+        condition: service_healthy
+      project-service-redis:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      kafka-sync:
+        condition: service_started
+      kafka-chat:
+        condition: service_started
+      kafka-moderation:
+        condition: service_healthy
+      schema-registry:
+        condition: service_started
+    volumes:
+      - project-service-files:/var/lib/project-service/files
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      monitoring-net:
+        aliases:
+          - flexikanban-project-service
+
+  project-service-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - project-service-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  chat-service:
+    build:
+      context: ./chat-service
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8086:8086"
+      - "127.0.0.1:9095:9095"
+      - "127.0.0.1:8092:8090"
+    environment:
+      CHAT_HTTP_ADDR: :8086
+      CHAT_GRPC_ADDR: :9095
+      CHAT_GRPC_UI_ADDR: :8090
+      CHAT_GRPC_UI_ENABLED: "false"
+      CHAT_ALLOWED_ORIGINS: ${CHAT_ALLOWED_ORIGINS}
+      CHAT_CASSANDRA_HOSTS: ${CHAT_CASSANDRA_HOSTS:-flexikanban-cassandra}
+      CHAT_CASSANDRA_PORT: ${CHAT_CASSANDRA_PORT:-9042}
+      CHAT_CASSANDRA_KEYSPACE: ${CHAT_CASSANDRA_KEYSPACE:-flexikanban_chat}
+      CHAT_CASSANDRA_USERNAME: ${CHAT_CASSANDRA_USERNAME:-}
+      CHAT_CASSANDRA_PASSWORD: ${CHAT_CASSANDRA_PASSWORD:-}
+      CHAT_CASSANDRA_DISABLE_HOST_LOOKUP: "true"
+      CHAT_SCHEMA_AUTO_MIGRATE: "true"
+      CHAT_SCHEMA_MIGRATE_RETRIES: ${CHAT_SCHEMA_MIGRATE_RETRIES:-180}
+      CHAT_SCHEMA_MIGRATE_RETRY_DELAY: ${CHAT_SCHEMA_MIGRATE_RETRY_DELAY:-5s}
+      CHAT_KAFKA_BROKERS: ${CHAT_KAFKA_BROKERS:-kafka-chat:9092}
+      CHAT_KAFKA_TOPIC: ${CHAT_KAFKA_TOPIC:-chat-events}
+      CHAT_KAFKA_REQUIRED_ACKS: ${CHAT_KAFKA_REQUIRED_ACKS:-all}
+      CHAT_KAFKA_WORKERS: ${CHAT_KAFKA_WORKERS:-1}
+      CHAT_KAFKA_MAX_ATTEMPTS: ${CHAT_KAFKA_MAX_ATTEMPTS:-10}
+      CHAT_KAFKA_BATCH_BYTES: ${CHAT_KAFKA_BATCH_BYTES:-1048576}
+      CHAT_KAFKA_WRITE_TIMEOUT: ${CHAT_KAFKA_WRITE_TIMEOUT:-10s}
+      CHAT_KAFKA_READ_TIMEOUT: ${CHAT_KAFKA_READ_TIMEOUT:-10s}
+      CHAT_PROJECT_SERVICE_BASE_URL: ${CHAT_PROJECT_SERVICE_BASE_URL:-http://flexikanban-project-service:8082}
+      CHAT_PROJECT_VALIDATE_URL: ${CHAT_PROJECT_VALIDATE_URL:-http://flexikanban-project-service:8082/projects/internal/chats/token/validate}
+      CHAT_PROJECT_INTERNAL_TOKEN: ${CHAT_PROJECT_INTERNAL_TOKEN}
+      CHAT_USER_SERVICE_BASE_URL: ${CHAT_USER_SERVICE_BASE_URL:-http://user-service:8080}
+      CHAT_INTERNAL_TOKEN: ${CHAT_INTERNAL_TOKEN}
+      CHAT_WS_RATE_LIMIT: ${CHAT_WS_RATE_LIMIT:-10}
+      CHAT_WS_MAX_MESSAGE_BYTES: ${CHAT_WS_MAX_MESSAGE_BYTES:-65536}
+      CHAT_ATTACHMENTS_STORAGE_DIR: ${CHAT_ATTACHMENTS_STORAGE_DIR:-/var/lib/chat-service/attachments}
+      CHAT_ATTACHMENTS_MAX_FILES: ${CHAT_ATTACHMENTS_MAX_FILES:-3}
+      CHAT_ATTACHMENTS_MAX_FILE_SIZE_BYTES: ${CHAT_ATTACHMENTS_MAX_FILE_SIZE_BYTES:-8388608}
+      CHAT_ATTACHMENTS_MAX_TOTAL_SIZE_BYTES: ${CHAT_ATTACHMENTS_MAX_TOTAL_SIZE_BYTES:-16777216}
+      CHAT_ATTACHMENTS_MAX_REQUEST_BYTES: ${CHAT_ATTACHMENTS_MAX_REQUEST_BYTES:-18874368}
+      CHAT_ATTACHMENTS_RETENTION: ${CHAT_ATTACHMENTS_RETENTION:-168h}
+      CHAT_ATTACHMENTS_MAX_STORAGE_BYTES: ${CHAT_ATTACHMENTS_MAX_STORAGE_BYTES:-4294967296}
+      CHAT_ATTACHMENTS_PRUNE_INTERVAL: ${CHAT_ATTACHMENTS_PRUNE_INTERVAL:-15m}
+      CHAT_MODERATION_ENABLED: ${CHAT_MODERATION_ENABLED:-true}
+      CHAT_MODERATION_BROKERS: ${CHAT_MODERATION_BROKERS:-kafka-moderation:9092}
+      CHAT_MODERATION_JOBS_TOPIC: ${CHAT_MODERATION_JOBS_TOPIC:-moderation-chat-jobs}
+      CHAT_MODERATION_RESULTS_TOPIC: ${CHAT_MODERATION_RESULTS_TOPIC:-moderation-chat-results}
+      CHAT_MODERATION_RESULTS_GROUP_ID: ${CHAT_MODERATION_RESULTS_GROUP_ID:-chat-service-moderation-results}
+      CHAT_MODERATION_SOURCE_SERVICE: chat-service
+      CHAT_MODERATION_SAFE_WAIT_TIMEOUT: ${CHAT_MODERATION_SAFE_WAIT_TIMEOUT:-3s}
+      CHAT_MODERATION_SAFE_POLL_INTERVAL: ${CHAT_MODERATION_SAFE_POLL_INTERVAL:-300ms}
+      CHAT_USER_SYNC_MODE: ${CHAT_USER_SYNC_MODE:-${USER_SYNC_MODE:-kafka}}
+      CHAT_USER_SYNC_BOOTSTRAP_SERVERS: ${CHAT_USER_SYNC_BOOTSTRAP_SERVERS:-${KAFKA_USER_SYNC_BOOTSTRAP_SERVERS:-kafka-sync:9092}}
+      CHAT_USER_SYNC_TOPIC: ${CHAT_USER_SYNC_TOPIC:-${KAFKA_USER_SYNC_TOPIC:-user-sync-topic}}
+      CHAT_USER_SYNC_ACK_TOPIC: ${CHAT_USER_SYNC_ACK_TOPIC:-${KAFKA_USER_SYNC_ACK_TOPIC:-user-sync-response-topic}}
+      CHAT_USER_SYNC_GROUP_ID: ${CHAT_USER_SYNC_GROUP_ID:-chat-service-user-sync}
+      CHAT_USER_SYNC_GRPC_TARGET: ${CHAT_USER_SYNC_GRPC_TARGET:-${USER_SYNC_GRPC_TARGET:-user-service:9093}}
+      CHAT_USER_SYNC_GRPC_REQUEST_TIMEOUT: ${CHAT_USER_SYNC_GRPC_REQUEST_TIMEOUT:-${USER_SYNC_GRPC_REQUEST_TIMEOUT:-10s}}
+      CHAT_USER_SYNC_GRPC_POLL_INTERVAL: ${CHAT_USER_SYNC_GRPC_POLL_INTERVAL:-${USER_SYNC_GRPC_POLL_INTERVAL:-30s}}
+      CHAT_USER_SYNC_GRPC_FULL_SYNC_ON_START: ${CHAT_USER_SYNC_GRPC_FULL_SYNC_ON_START:-true}
+    depends_on:
+      cassandra:
+        condition: service_healthy
+      kafka-chat:
+        condition: service_started
+      kafka-sync:
+        condition: service_started
+      kafka-moderation:
+        condition: service_healthy
+      project-service:
+        condition: service_started
+      moderation-service:
+        condition: service_started
+    volumes:
+      - chat-service-attachments:/var/lib/chat-service/attachments
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      monitoring-net:
+        aliases:
+          - flexikanban-chat-service
+
+  # --------------------------
+  # Админка (profile: admin)
+  # --------------------------
+  admin-panel:
+    build:
+      context: .
+      dockerfile: admin_panel/Dockerfile
+    profiles:
+      - admin
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      ADMIN_PANEL_PASSWORD: ${ADMIN_PANEL_PASSWORD}
+      ADMIN_PANEL_FRONTEND_PUBLIC_BASE: ${ADMIN_PANEL_FRONTEND_PUBLIC_BASE:-/admin/app/}
+      API_KEYS_ADMIN_TOKEN: ${API_KEYS_ADMIN_TOKEN:-change-this-api-keys-admin-token}
+      API_KEYS_VIEW_TOKEN: ${API_KEYS_VIEW_TOKEN:-change-this-api-keys-view-token}
+      ADMIN_PANEL_SHOW_KEYS: ${ADMIN_PANEL_SHOW_KEYS:-false}
+      ADMIN_PANEL_SECRET_KEY: ${ADMIN_PANEL_SECRET_KEY:-}
+      ADMINER_BASE_URL: /admin/db/adminer/
+      ADMINER_PUBLIC_URL: ${ADMINER_PUBLIC_URL:-/admin/db/adminer/}
+      ADMINER_ACCESS_TOKEN: ${ADMINER_ACCESS_TOKEN:-}
+      ADMINER_CONNECTIONS_JSON: >
+        [{"name":"User Service DB","driver":"pgsql","server":"${USER_SERVICE_DB_HOST:-user-service-db}","database":"${USER_SERVICE_DB_NAME:-${DB_SERVICE_USER_DB_NAME:-flexikanban_users}}","username":"${USER_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}}","password":"${USER_SERVICE_DB_PASSWORD:-${DB_SERVICE_DB_PASSWORD:-postgres}}"},{"name":"Project Service DB","driver":"pgsql","server":"${PROJECT_SERVICE_DB_HOST:-project-service-db}","database":"${PROJECT_SERVICE_DB_NAME:-${DB_SERVICE_PROJECT_DB_NAME:-flexikanban_projects}}","username":"${PROJECT_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}}","password":"${PROJECT_SERVICE_DB_PASSWORD:-${DB_SERVICE_DB_PASSWORD:-postgres}}"},{"name":"Notification Service DB","driver":"pgsql","server":"${NOTIFICATION_SERVICE_DB_HOST:-notification-service-db}","database":"${NOTIFICATION_SERVICE_DB_NAME:-${DB_SERVICE_NOTIFICATION_DB_NAME:-flexikanban_notifications}}","username":"${NOTIFICATION_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}}","password":"${NOTIFICATION_SERVICE_DB_PASSWORD:-${DB_SERVICE_DB_PASSWORD:-postgres}}"},{"name":"Moderation Service DB (mongo-express)","driver":"external","server":"mongo-express","database":"${MODERATION_MONGO_DATABASE:-${MODERATION_SERVICE_DB_NAME:-${DB_SERVICE_MODERATION_DB_NAME:-moderation}}}","username":"${MODERATION_MONGO_USER:-moderation}","password":"","url":"${MONGO_EXPRESS_URL:-/admin/db/external/mongo-express/}"},{"name":"Chat Service DB (cassandra-web)","driver":"external","server":"cassandra-web","database":"${CHAT_CASSANDRA_KEYSPACE:-flexikanban_chat}","username":"${CHAT_CASSANDRA_USERNAME:-cassandra}","password":"","url":"${CASSANDRA_WEB_URL:-/admin/db/external/cassandra-web/}"}]
+      USER_SERVICE_BASE_URL: ${USER_SERVICE_BASE_URL:-http://user-service:8080}
+      PROJECT_SERVICE_BASE_URL: ${PROJECT_SERVICE_BASE_URL:-http://project-service:8082}
+      PROJECT_AUTH_INTERNAL_TOKEN: ${PROJECT_AUTH_INTERNAL_TOKEN:-}
+      USER_INTERNAL_API_TOKEN: ${USER_INTERNAL_API_TOKEN:-}
+      USER_INTERNAL_ADMIN_ROLE_TOKEN: ${USER_INTERNAL_ADMIN_ROLE_TOKEN:-}
+      ADMIN_PANEL_REQUEST_SIGNING_SECRET: ${ADMIN_PANEL_REQUEST_SIGNING_SECRET:-}
+      ADMIN_PANEL_OWNER_EMAIL: ${ADMIN_PANEL_OWNER_EMAIL:-flexikanban@gmail.com}
+      ADMIN_PANEL_OWNER_ALLOWED_IPS: ${ADMIN_PANEL_OWNER_ALLOWED_IPS:-}
+      ADMIN_PANEL_ADMIN_PASSWORD_MAX_AGE_DAYS: ${ADMIN_PANEL_ADMIN_PASSWORD_MAX_AGE_DAYS:-30}
+      ADMIN_PANEL_STATE_DSN: ${ADMIN_PANEL_STATE_DSN:-postgres://admin_panel:admin_panel@admin-panel-db:5432/admin_panel?sslmode=disable}
+      ADMIN_PANEL_SESSION_COOKIE_NAME: ${ADMIN_PANEL_SESSION_COOKIE_NAME:-fk_admin_session}
+      ADMIN_PANEL_SESSION_COOKIE_SAMESITE: ${ADMIN_PANEL_SESSION_COOKIE_SAMESITE:-Strict}
+      ADMIN_PANEL_SESSION_COOKIE_SECURE: ${ADMIN_PANEL_SESSION_COOKIE_SECURE:-false}
+      ADMIN_PANEL_DOCS_SEARCH_REDIS_URL: ${ADMIN_PANEL_DOCS_SEARCH_REDIS_URL:-redis://admin-panel-redis:6379/0}
+      NOTIFICATION_SERVICE_BASE: ${NOTIFICATION_SERVICE_BASE:-http://notification-service:8088}
+      NOTIFICATION_ADMIN_TOKEN: ${NOTIFICATION_ADMIN_TOKEN:-}
+      MODERATION_SERVICE_BASE: ${MODERATION_SERVICE_BASE:-http://moderation-service:8087}
+      MODERATION_ADMIN_API_KEY: ${MODERATION_ADMIN_API_KEY:-}
+      ADMIN_API_KEY: ${MODERATION_ADMIN_API_KEY:-}
+      MODERATION_EOD_HOUR: ${MODERATION_EOD_HOUR:-23}
+      MODERATION_EOD_MINUTE: ${MODERATION_EOD_MINUTE:-0}
+      SWAGGER_USER_SPEC: ${SWAGGER_USER_SPEC:-http://user-service:8080/v3/api-docs}
+      SWAGGER_EMAIL_SERVICE_SPEC: ${SWAGGER_EMAIL_SERVICE_SPEC:-http://email-service:8081/v3/api-docs}
+      SWAGGER_PROJECT_SPEC: ${SWAGGER_PROJECT_SPEC:-http://project-service:8082/swagger/doc.json}
+      SWAGGER_CHAT_SPEC: ${SWAGGER_CHAT_SPEC:-http://chat-service:8086/swagger/doc.json}
+      SWAGGER_NOTIFICATION_SPEC: ${SWAGGER_NOTIFICATION_SPEC:-http://notification-service:8088/openapi.json}
+      SWAGGER_USER: ${SWAGGER_USER:-/admin/swagger/user-service/embed}
+      SWAGGER_EMAIL_SERVICE: ${SWAGGER_EMAIL_SERVICE:-/admin/swagger/email-service/embed}
+      SWAGGER_PROJECT: ${SWAGGER_PROJECT:-/admin/swagger/project-service/embed}
+      SWAGGER_CHAT: ${SWAGGER_CHAT:-/admin/swagger/chat-service/embed}
+      SWAGGER_NOTIFICATION: ${SWAGGER_NOTIFICATION:-/admin/swagger/notification-service/embed}
+      GRAFANA_URL: ${ADMIN_PANEL_GRAFANA_URL:-/grafana/}
+      GRAFANA_EMBED_URL: ${ADMIN_PANEL_GRAFANA_EMBED_URL:-/grafana/d/flexikanban-overview/flexikanban-overview?orgId=1&refresh=30s&kiosk}
+      GRAFANA_EXPLORE_URL: ${ADMIN_PANEL_GRAFANA_EXPLORE_URL:-/grafana/explore}
+      LOKI_BASE_URL: ${ADMIN_PANEL_LOKI_BASE_URL:-http://loki:3100}
+      LOKI_LOG_SERVICES: ${ADMIN_PANEL_LOKI_LOG_SERVICES:-user-service,email-service,email-sender,project-service,chat-service,moderation-service,notification-service}
+      LOKI_QUERY_LIMIT: ${ADMIN_PANEL_LOKI_QUERY_LIMIT:-300}
+      LOKI_QUERY_WINDOW_MINUTES: ${ADMIN_PANEL_LOKI_QUERY_WINDOW_MINUTES:-180}
+      LOG_CMD_USER: docker compose logs --tail 200 user-service
+      LOG_CMD_EMAIL_SERVICE: docker compose logs --tail 200 email-service
+      LOG_CMD_EMAIL_SENDER: docker compose logs --tail 200 email-sender
+      LOG_CMD_PROJECT: docker compose logs --tail 200 project-service
+      LOG_CMD_CHAT: docker compose logs --tail 200 chat-service
+      LOG_CMD_NOTIFICATION: docker compose logs --tail 200 notification-service
+      LOG_CMD_USER_DB: docker compose logs --tail 200 user-service-db
+      LOG_CMD_PROJECT_DB: docker compose logs --tail 200 project-service-db
+      LOG_CMD_NOTIFICATION_DB: docker compose logs --tail 200 notification-service-db
+      LOG_CMD_MODERATION_DB: docker compose logs --tail 200 moderation-service-db
+      LOG_CMD_DB: docker compose logs --tail 200 user-service-db
+      LOG_CMD_KAFKA: docker compose logs --tail 200 kafka
+      LOG_CMD_KAFKA_SYNC: docker compose logs --tail 200 kafka-sync
+      LOG_CMD_KAFKA_CHAT: docker compose logs --tail 200 kafka-chat
+      LOG_CMD_KAFKA_MODERATION: docker compose logs --tail 200 kafka-moderation
+      LOG_CMD_MODERATION: docker compose logs --tail 200 moderation-service
+    depends_on:
+      admin-panel-db:
+        condition: service_healthy
+      admin-panel-redis:
+        condition: service_started
+      user-service:
+        condition: service_started
+      email-service:
+        condition: service_started
+      project-service:
+        condition: service_started
+      chat-service:
+        condition: service_started
+      notification-service:
+        condition: service_healthy
+      moderation-service:
+        condition: service_started
+      user-service-db:
+        condition: service_started
+      project-service-db:
+        condition: service_started
+      notification-service-db:
+        condition: service_started
+      moderation-service-db:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/admin/health', timeout=5).status == 200 else 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+      - admin-panel-net
+
+  admin-panel-db:
+    image: postgres:16
+    profiles:
+      - admin
+    environment:
+      POSTGRES_DB: ${ADMIN_PANEL_DB_NAME:-admin_panel}
+      POSTGRES_USER: ${ADMIN_PANEL_DB_USER:-admin_panel}
+      POSTGRES_PASSWORD: ${ADMIN_PANEL_DB_PASSWORD:-admin_panel}
+    volumes:
+      - admin-panel-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ADMIN_PANEL_DB_USER:-admin_panel} -d ${ADMIN_PANEL_DB_NAME:-admin_panel}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    stop_grace_period: 30s
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - admin-panel-net
+
+  admin-panel-redis:
+    image: redis:7-alpine
+    profiles:
+      - admin
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - admin-panel-redis-data:/data
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - admin-panel-net
+      - monitoring-net
+
+  adminer:
+    image: adminer:4.8.1
+    profiles:
+      - admin
+    ports:
+      - "127.0.0.1:8091:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: ${USER_SERVICE_DB_HOST:-user-service-db}
+      ADMINER_DESIGN: pepa-linha-dark
+    depends_on:
+      - user-service-db
+      - project-service-db
+      - notification-service-db
+      - moderation-service-db
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  mongo-express:
+    image: mongo-express:1.0.2
+    profiles:
+      - admin
+    ports:
+      - "127.0.0.1:18094:8081"
+    environment:
+      ME_CONFIG_MONGODB_SERVER: ${MODERATION_MONGO_HOST:-${MODERATION_SERVICE_DB_HOST:-moderation-service-db}}
+      ME_CONFIG_MONGODB_PORT: ${MODERATION_MONGO_PORT:-27017}
+      ME_CONFIG_MONGODB_ADMINUSERNAME: ${MODERATION_MONGO_USER:-moderation}
+      ME_CONFIG_MONGODB_ADMINPASSWORD: ${MODERATION_MONGO_PASSWORD:-moderation}
+      ME_CONFIG_MONGODB_AUTH_DATABASE: ${MODERATION_MONGO_AUTH_SOURCE:-admin}
+      ME_CONFIG_SITE_BASEURL: /admin/db/external/mongo-express/
+      ME_CONFIG_BASICAUTH: "false"
+    depends_on:
+      - moderation-service-db
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  cassandra-web:
+    image: ipushc/cassandra-web:latest
+    profiles:
+      - admin
+    ports:
+      - "127.0.0.1:18093:8083"
+    environment:
+      CASSANDRA_HOST: ${CHAT_CASSANDRA_HOSTS:-flexikanban-cassandra}
+      CASSANDRA_PORT: ${CHAT_CASSANDRA_PORT:-9042}
+      CASSANDRA_USERNAME: ${CASSANDRA_WEB_USERNAME:-}
+      CASSANDRA_PASSWORD: ${CASSANDRA_WEB_PASSWORD:-}
+      HOST_PORT: ":8083"
+    depends_on:
+      - cassandra
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - monitoring-net
+
+  # --------------------------
+  # Notification service
+  # --------------------------
+  notification-service:
+    build:
+      context: ./notification-service
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8088:8088"
+    environment:
+      NOTIFICATION_HTTP_HOST: 0.0.0.0
+      NOTIFICATION_HTTP_PORT: 8088
+      POSTGRES_DSN: postgres://${NOTIFICATION_SERVICE_DB_USER:-${DB_SERVICE_DB_USER:-postgres}}:${NOTIFICATION_SERVICE_DB_PASSWORD:-${DB_SERVICE_DB_PASSWORD:-postgres}}@${NOTIFICATION_SERVICE_DB_HOST:-notification-service-db}:${NOTIFICATION_SERVICE_DB_PORT:-5432}/${NOTIFICATION_SERVICE_DB_NAME:-${DB_SERVICE_NOTIFICATION_DB_NAME:-flexikanban_notifications}}?sslmode=disable
+      PROJECT_SERVICE_GRPC_TARGET: project-service:9094
+      PROJECT_SERVICE_INTERNAL_TOKEN: ${NOTIFICATION_INTERNAL_TOKEN}
+      PROJECT_SERVICE_GRPC_BATCH_SIZE: ${PROJECT_SERVICE_GRPC_BATCH_SIZE:-500}
+      PROJECT_SERVICE_GRPC_TIMEOUT_SECONDS: ${PROJECT_SERVICE_GRPC_TIMEOUT_SECONDS:-60}
+      NOTIFICATION_SCAN_INTERVAL_MINUTES: ${NOTIFICATION_SCAN_INTERVAL_MINUTES:-1}
+      NOTIFICATION_SCAN_WINDOW_HOURS: ${NOTIFICATION_SCAN_WINDOW_HOURS:-48}
+      NOTIFICATION_SCAN_PAST_HOURS: ${NOTIFICATION_SCAN_PAST_HOURS:-24}
+      NOTIFICATION_DEFAULT_DELIVERY_HOUR: ${NOTIFICATION_DEFAULT_DELIVERY_HOUR:-9}
+      NOTIFICATION_DEFAULT_TIMEZONE: ${NOTIFICATION_DEFAULT_TIMEZONE:-UTC}
+      NOTIFICATION_DELIVERY_SLOTS: ${NOTIFICATION_DELIVERY_SLOTS:-09:00,10:00,11:00,12:00,13:00,14:00,15:00,16:00,17:00,18:00,19:00,20:00,21:00}
+      NOTIFICATION_USER_SERVICE_BASE_URL: ${NOTIFICATION_USER_SERVICE_BASE_URL:-${USER_SERVICE_BASE_URL:-http://user-service:8080}}
+      NOTIFICATION_ADMIN_TOKEN: ${NOTIFICATION_ADMIN_TOKEN:-}
+      ADMIN_PANEL_REQUEST_SIGNING_SECRET: ${ADMIN_PANEL_REQUEST_SIGNING_SECRET:-}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://95.174.95.196}
+      KAFKA_EMAIL_BOOTSTRAP_SERVERS: ${KAFKA_EMAIL_BOOTSTRAP_SERVERS:-kafka:9092}
+      KAFKA_EMAIL_TOPIC: ${KAFKA_EMAIL_TOPIC:-email-proto}
+      SCHEMA_REGISTRY_URL: ${SCHEMA_REGISTRY_URL:-http://schema-registry:8081}
+      NOTIFICATION_KAFKA_PRODUCER_RETRIES: ${NOTIFICATION_KAFKA_PRODUCER_RETRIES:-100}
+      NOTIFICATION_KAFKA_DELIVERY_TIMEOUT_MS: ${NOTIFICATION_KAFKA_DELIVERY_TIMEOUT_MS:-120000}
+      NOTIFICATION_KAFKA_REQUEST_TIMEOUT_MS: ${NOTIFICATION_KAFKA_REQUEST_TIMEOUT_MS:-30000}
+      NOTIFICATION_KAFKA_LINGER_MS: ${NOTIFICATION_KAFKA_LINGER_MS:-5}
+      NOTIFICATION_KAFKA_BATCH_SIZE: ${NOTIFICATION_KAFKA_BATCH_SIZE:-32768}
+      NOTIFICATION_KAFKA_MAX_REQUEST_SIZE: ${NOTIFICATION_KAFKA_MAX_REQUEST_SIZE:-1048576}
+      NOTIFICATION_KAFKA_RETRY_BACKOFF_MS: ${NOTIFICATION_KAFKA_RETRY_BACKOFF_MS:-500}
+      LOG_LEVEL: ${NOTIFICATION_LOG_LEVEL:-INFO}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8088/health', timeout=5).status == 200 else 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      notification-service-db:
+        condition: service_healthy
+      project-service:
+        condition: service_started
+      kafka:
+        condition: service_started
+      schema-registry:
+        condition: service_started
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      monitoring-net:
+        aliases:
+          - flexikanban-notification-service
+
+  # --------------------------
+  # Moderation service
+  # --------------------------
+  moderation-service:
+    build:
+      context: ./moderation-service
+      dockerfile: Dockerfile
+    # Keep internal-only port so `--scale moderation-service=N` does not fail on host bind conflicts.
+    expose:
+      - "8087"
+    environment:
+      MODERATION_HTTP_ADDR: :8087
+      MONGODB_URI: ${MODERATION_MONGO_URI:-mongodb://${MODERATION_MONGO_USER:-moderation}:${MODERATION_MONGO_PASSWORD:-moderation}@${MODERATION_MONGO_HOST:-${MODERATION_SERVICE_DB_HOST:-moderation-service-db}}:${MODERATION_MONGO_PORT:-${MODERATION_SERVICE_DB_PORT:-27017}}/${MODERATION_MONGO_DATABASE:-${MODERATION_SERVICE_DB_NAME:-${DB_SERVICE_MODERATION_DB_NAME:-moderation}}}?authSource=${MODERATION_MONGO_AUTH_SOURCE:-admin}}
+      MONGODB_DATABASE: ${MODERATION_MONGO_DATABASE:-${MODERATION_SERVICE_DB_NAME:-${DB_SERVICE_MODERATION_DB_NAME:-moderation}}}
+      MODERATION_USER_SERVICE_BASE_URL: ${MODERATION_USER_SERVICE_BASE_URL:-${USER_SERVICE_BASE_URL:-http://user-service:8080}}
+      MODERATION_USER_SERVICE_TIMEOUT_SECONDS: ${MODERATION_USER_SERVICE_TIMEOUT_SECONDS:-5}
+      ADMIN_API_KEY: ${MODERATION_ADMIN_API_KEY}
+      ADMIN_PANEL_REQUEST_SIGNING_SECRET: ${ADMIN_PANEL_REQUEST_SIGNING_SECRET:-}
+      AUTO_BAN_THRESHOLD: ${MODERATION_AUTO_BAN_THRESHOLD:-3}
+      MODERATION_KAFKA_BROKERS: ${MODERATION_KAFKA_BROKERS:-kafka-moderation:9092}
+      MODERATION_KAFKA_PROJECT_JOBS_TOPIC: ${MODERATION_KAFKA_PROJECT_JOBS_TOPIC:-moderation-project-jobs}
+      MODERATION_KAFKA_PROJECT_RESULTS_TOPIC: ${MODERATION_KAFKA_PROJECT_RESULTS_TOPIC:-moderation-project-results}
+      MODERATION_KAFKA_PROJECT_GROUP_ID: ${MODERATION_KAFKA_PROJECT_GROUP_ID:-moderation-service-project}
+      MODERATION_KAFKA_CHAT_JOBS_TOPIC: ${MODERATION_KAFKA_CHAT_JOBS_TOPIC:-moderation-chat-jobs}
+      MODERATION_KAFKA_CHAT_RESULTS_TOPIC: ${MODERATION_KAFKA_CHAT_RESULTS_TOPIC:-moderation-chat-results}
+      MODERATION_KAFKA_CHAT_GROUP_ID: ${MODERATION_KAFKA_CHAT_GROUP_ID:-moderation-service-chat}
+      MODERATION_KAFKA_WORKERS: ${MODERATION_KAFKA_WORKERS:-1}
+      MODERATION_EOD_ENABLED: ${MODERATION_EOD_ENABLED:-true}
+      MODERATION_EOD_HOUR: ${MODERATION_EOD_HOUR:-23}
+      MODERATION_EOD_MINUTE: ${MODERATION_EOD_MINUTE:-0}
+    depends_on:
+      moderation-service-db:
+        condition: service_healthy
+      kafka-moderation:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      monitoring-net:
+        aliases:
+          - flexikanban-moderation-service
+
+networks:
+  monitoring-net:
+    external: true
+  admin-panel-net:
+    external: true
+    name: admin-panel-net
+
+volumes:
+  zookeeper-data:
+    name: zookeeper-data
+  kafka-data:
+    name: kafka-data
+  kafka-sync-data:
+    name: kafka-sync-data
+  kafka-chat-data:
+    name: kafka-chat-data
+  kafka-moderation-data:
+    name: kafka-moderation-data
+  chat-service-attachments:
+    name: chat-service-attachments
+  cassandra-data:
+    name: cassandra-data
+  user-service-avatars:
+    name: user-service-avatars
+  project-service-files:
+    name: project-service-files
+  user-service-db-data:
+    name: user-service-db-data
+  project-service-db-data:
+    name: project-service-db-data
+  project-service-redis-data:
+    name: project-service-redis-data
+  notification-service-db-data:
+    name: notification-service-db-data
+  moderation-service-db-data:
+    name: moderation-service-db-data
+  admin-panel-db-data:
+    name: admin-panel-db-data
+  admin-panel-redis-data:
+    name: admin-panel-redis-data

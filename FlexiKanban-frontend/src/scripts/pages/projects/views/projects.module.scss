@@ -1,0 +1,25 @@
+.page {
+    margin-top: 32px;
+    margin-bottom: 32px;
+}
+
+.errorAlert:global(.MuiAlert-root) {
+    margin-bottom: 16px;
+}
+
+.emptyState:global(.MuiTypography-root) {
+    padding: 2rem 0;
+    color: var(--text-color-2);
+    text-align: center;
+}
+
+.dragOverlay {
+    transform: scale(1.05);
+}
+
+@media (max-width: 599px) {
+    .page {
+        margin-top: 20px;
+        margin-bottom: 24px;
+    }
+}

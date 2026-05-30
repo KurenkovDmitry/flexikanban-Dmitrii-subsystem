@@ -1,0 +1,157 @@
+@startuml
+' Структурная схема в стиле образца:
+' иерархия подсистемы + межсервисные связи.
+
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 17
+skinparam dpi 180
+skinparam monochrome true
+skinparam linetype ortho
+skinparam ArrowColor black
+skinparam ArrowThickness 1.1
+skinparam RectangleBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleRoundCorner 0
+skinparam PackageBorderColor white
+skinparam PackageBackgroundColor white
+
+top to bottom direction
+hide empty description
+
+rectangle "К другой подсистеме\nпрограммного продукта" as other
+
+rectangle "Подсистема поддержки\nвзаимодействия между пользователями\nи веб-приложением управления\nпроектами" as root
+
+rectangle "Пользовательский\nконтур" as user_contour
+rectangle "Проектный\nконтур" as project_contour
+rectangle "Контур\nуведомлений" as notify_contour
+rectangle "Контур\nпочтовой отправки" as mail_contour
+rectangle "Контур\nмодерации" as moderation_contour
+rectangle "Контур\nадминистрирования" as admin_contour
+
+rectangle "User Service" as user_service
+rectangle "Project Service\nчасть подсистемы" as project_service
+rectangle "Notification Service" as notification_service
+rectangle "Email Service" as email_service
+rectangle "Email Sender" as email_sender
+rectangle "Moderation Service" as moderation_service
+rectangle "Admin Panel" as admin_panel
+
+rectangle "Регистрация,\nавторизация,\nзавершение сеанса" as auth
+rectangle "Профиль,\nсессии,\nJWKS" as profile
+rectangle "Подтверждение email\nи восстановление\nдоступа" as account_email
+
+rectangle "Проекты\nи доски" as projects
+rectangle "Приглашения\nи права доступа" as access
+rectangle "Файлы\nи пользовательский\nконтент" as project_files
+
+rectangle "Настройки\nуведомлений" as notification_settings
+rectangle "Кандидаты\nуведомлений" as notification_candidates
+rectangle "Журнал\nдоставки" as notification_log
+
+rectangle "Прием\nпочтовых запросов" as email_accept
+rectangle "Публикация\nпочтовых заданий" as email_publish
+rectangle "Получение заданий\nиз Kafka" as sender_consume
+rectangle "SMTP-отправка\nсообщений" as sender_smtp
+
+rectangle "Правила\nмодерации" as moderation_rules
+rectangle "Проверка текста\nи файлов" as moderation_check
+rectangle "Состояние\nи результаты\nмодерации" as moderation_result
+
+rectangle "Пользователи\nи роли" as admin_users
+rectangle "Уведомления,\nрассылки,\nправила модерации" as admin_settings
+rectangle "Логи,\nметрики,\nдокументация" as admin_ops
+
+root -up-> other
+
+root -- user_contour
+root -- project_contour
+root -- notify_contour
+root -- mail_contour
+root -- moderation_contour
+root -- admin_contour
+
+user_contour -- user_service
+project_contour -- project_service
+notify_contour -- notification_service
+mail_contour -- email_service
+mail_contour -- email_sender
+moderation_contour -- moderation_service
+admin_contour -- admin_panel
+
+user_service -- auth
+user_service -- profile
+user_service -- account_email
+
+project_service -- projects
+project_service -- access
+project_service -- project_files
+
+notification_service -- notification_settings
+notification_service -- notification_candidates
+notification_service -- notification_log
+
+email_service -- email_accept
+email_service -- email_publish
+email_sender -- sender_consume
+email_sender -- sender_smtp
+
+moderation_service -- moderation_rules
+moderation_service -- moderation_check
+moderation_service -- moderation_result
+
+admin_panel -- admin_users
+admin_panel -- admin_settings
+admin_panel -- admin_ops
+
+' Выравнивание основных ярусов по горизонтали.
+user_contour -[hidden]right- project_contour
+project_contour -[hidden]right- notify_contour
+notify_contour -[hidden]right- mail_contour
+mail_contour -[hidden]right- moderation_contour
+moderation_contour -[hidden]right- admin_contour
+
+user_service -[hidden]right- project_service
+project_service -[hidden]right- notification_service
+notification_service -[hidden]right- email_service
+email_service -[hidden]right- email_sender
+email_sender -[hidden]right- moderation_service
+moderation_service -[hidden]right- admin_panel
+
+auth -[hidden]right- profile
+profile -[hidden]right- account_email
+projects -[hidden]right- access
+access -[hidden]right- project_files
+notification_settings -[hidden]right- notification_candidates
+notification_candidates -[hidden]right- notification_log
+email_accept -[hidden]right- email_publish
+sender_consume -[hidden]right- sender_smtp
+moderation_rules -[hidden]right- moderation_check
+moderation_check -[hidden]right- moderation_result
+admin_users -[hidden]right- admin_settings
+admin_settings -[hidden]right- admin_ops
+
+' Межсервисные связи подсистемы.
+user_service ..> project_service : Kafka\nuser-sync
+user_service ..> project_service : JWKS\nпроверка JWT
+user_service ..> email_service : gRPC\nemail-подтверждение,\nвосстановление доступа
+
+project_service ..> notification_service : gRPC\nкандидаты уведомлений
+notification_service ..> email_sender : Kafka\nemail-proto
+
+project_service ..> moderation_service : Kafka\nmoderation-project-jobs
+moderation_service ..> project_service : Kafka\nmoderation-results
+
+email_service ..> email_sender : Kafka\nemail-priority
+
+admin_panel ..> user_service : REST\nпользователи и права
+admin_panel ..> notification_service : REST\nуведомления
+admin_panel ..> moderation_service : REST\nправила и результаты
+admin_panel ..> email_service : REST\nслужебная почта
+
+project_service ..> other : внутренние API\nи общий backend-контур
+
+@enduml

@@ -1,0 +1,15 @@
+@startuml FlexiKanban User Service Kafka Publisher Code
+namespace FlexiKanbanUserService {
+
+' KafkaPublisher: локальный wrapper над KafkaTemplate; callbacks успех/ошибка.
+class KafkaPublisher {
+  +send(topic: String, key: String, payload: ByteArray, onSuccess: Runnable, onFailure: Runnable): void
+}
+
+' KafkaTemplate: тип Spring Kafka; внутренности опущены.
+class KafkaTemplate
+
+KafkaPublisher --> KafkaTemplate
+
+}
+@enduml

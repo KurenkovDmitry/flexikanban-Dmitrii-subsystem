@@ -1,0 +1,36 @@
+@startuml FlexiKanban User Service Outbox Code
+namespace FlexiKanbanUserService {
+
+' OutboxService: локальный сервис, сохраняет outbox и откатывает агрегаты.
+class OutboxService {
+  +saveEvent(aggregateType: String, aggregateId: String, eventType: String, newUser: AppUser, oldUser: AppUser): void
+  +rollbackAggregate(event: OutboxEvent): void
+}
+
+' OutboxEvent: локальная JPA сущность, хранит payload в Base64; поля опущены.
+class OutboxEvent {
+  +getPayloadAfter(): ByteArray
+  +getPayloadBefore(): ByteArray
+}
+
+' OutboxRepository: локальный JPA репозиторий для outbox.
+class OutboxRepository {
+  +findTop10ByStatusOrderByCreatedAtAsc(status: String): List
+}
+
+' UserRepository: локальный JPA репозиторий для откатов.
+class UserRepository
+
+' UserProto: сгенерированное protobuf сообщение для синхронизации.
+class UserProto
+
+' AppUser: локальная JPA сущность пользователя.
+class AppUser
+
+OutboxService --> OutboxRepository
+OutboxService --> UserRepository
+OutboxService --> UserProto
+OutboxRepository --> OutboxEvent
+
+}
+@enduml

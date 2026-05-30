@@ -1,0 +1,60 @@
+@startuml FlexiKanban Containers
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(user, "Пользователь", "Веб/мобильный клиент")
+
+System_Boundary(flexi, "FlexiKanban Backend") {
+    Container(userSvc, "user-service", "Spring Boot", "REST для аутентификации/профиля, gRPC UserSyncService, Outbox + Kafka")
+    ContainerDb(userDb, "PostgreSQL (users)", "PostgreSQL", "Пользователи, роли, refresh-токены, outbox")
+
+    Container(projectSvc, "project-service", "Go (chi)", "REST CRUD проектов/файлов, потребляет user-sync события")
+    ContainerDb(projectDb, "PostgreSQL (projects)", "PostgreSQL", "Проекты, файлы, кеш пользователей")
+
+    Container(chatSvc, "chat-service", "Go gRPC/HTTP", "gRPC чат API, HTTP health/schema, Kafka publisher")
+    ContainerDb(chatDb, "Cassandra", "Cassandra", "Чаты и сообщения")
+
+    Container(emailSvc, "email-service", "Spring Boot", "REST+gRPC вход, публикует email события в Kafka")
+    Container(emailSender, "email-sender", "Spring Boot", "Kafka consumer, round-robin SMTP отправка")
+
+    Container(notificationSvc, "notification-service", "Python asyncio", "Планировщик уведомлений, шаблоны, отправка в Telegram/VK/email")
+
+    Container(splitSvc, "split-model-service", "FastAPI", "Разделение текста, управление датасетом, обучение")
+    ContainerDb(splitDb, "PostgreSQL (split)", "PostgreSQL", "Задачи split и тренировочный датасет")
+}
+
+Container_Ext(kafkaCore, "Kafka (core)", "Kafka", "email-priority/email-proto, telegram_events, vk_events")
+Container_Ext(kafkaSync, "Kafka (user-sync)", "Kafka", "user-sync-topic, user-sync-response-topic")
+Container_Ext(kafkaChat, "Kafka (chat)", "Kafka", "chat-events")
+System_Ext(smtp, "SMTP провайдеры", "SMTP")
+System_Ext(telegram, "Telegram API", "HTTP")
+System_Ext(vk, "VK API", "HTTP")
+System_Ext(notificationProvider, "Notification provider (gRPC)", "gRPC", "Источник recipients/tokens для рассылки")
+
+Rel(user, userSvc, "Регистрация/логин/профиль", "REST")
+Rel(user, projectSvc, "Работа с проектами/файлами", "REST")
+Rel(user, chatSvc, "Чат, grpcui", "gRPC/HTTP")
+Rel(user, splitSvc, "Запрос /split и управление датасетом", "HTTP")
+
+Rel(userSvc, userDb, "Читает/пишет", "JPA")
+Rel(userSvc, emailSvc, "Отправка писем", "gRPC")
+Rel(userSvc, kafkaSync, "Публикует user-sync и читает ack", "Kafka")
+
+Rel(projectSvc, projectDb, "Читает/пишет", "SQL")
+Rel(projectSvc, kafkaSync, "Читает user-sync, пишет ack", "Kafka")
+
+Rel(chatSvc, chatDb, "Читает/пишет", "Cassandra driver")
+Rel(chatSvc, kafkaChat, "Публикует chat-events", "Kafka")
+Rel(projectSvc, kafkaChat, "Читает данные по чатам", "Kafka")
+
+Rel(emailSvc, kafkaCore, "Публикует email-* события", "Kafka")
+Rel(emailSender, kafkaCore, "Читает email-*", "Kafka consumer")
+Rel(emailSender, smtp, "Отправляет письма", "SMTP")
+
+Rel(notificationSvc, notificationProvider, "GetRecipients/GetTokens", "gRPC")
+Rel(notificationSvc, telegram, "Передает уведомления", "HTTP")
+Rel(notificationSvc, vk, "Передает уведомления", "HTTP")
+Rel(notificationSvc, kafkaCore, "Публикует email/telegram/vk события", "Kafka")
+
+Rel(splitSvc, splitDb, "Читает/пишет", "SQLAlchemy")
+
+@enduml

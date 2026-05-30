@@ -1,0 +1,109 @@
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    consumer:
+      group-id: ${KAFKA_EMAIL_CONSUMER_GROUP_ID:email-sender-group}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      fetch-min-bytes: 1
+      max-poll-records: ${KAFKA_EMAIL_MAX_POLL_RECORDS:5}
+      max-poll-interval-ms: 300000
+      heartbeat-interval: 3000
+      session-timeout-ms: 10000
+      isolation-level: read_committed
+      properties:
+        max.partition.fetch.bytes: 1048576
+        fetch.max.bytes: 2097152
+        fetch.max.wait.ms: 500
+    listener:
+      ack-mode: manual
+      concurrency: 1
+      missing-topics-fatal: false
+    properties:
+      spring.json.trusted.packages: "*"
+      schema.registry.url: http://schema-registry:8081
+
+  mail:
+    accounts: ${EMAIL_ACCOUNTS}  # Формат: "user1:pass1;user2:pass2"
+    routing:
+      priority-index: ${EMAIL_PRIORITY_ACCOUNT_INDEX:0}
+      proto-index: ${EMAIL_PROTO_ACCOUNT_INDEX:1}
+    # Общие настройки (одинаковые для всех аккаунтов)
+    host: smtp.gmail.com
+    port: 587
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
+  application:
+    name: email-sender
+  profiles:
+    active: dev
+
+auth:
+  jwt:
+    issuer: ${AUTH_JWT_ISSUER:http://user-service:8080}
+    audience: ${AUTH_JWT_AUDIENCE:flexikanban-services}
+    jwks-url: ${AUTH_JWT_JWKS_URL:}
+
+app:
+  kafka:
+    topics:
+      priority:
+        name: ${KAFKA_EMAIL_PRIORITY_TOPIC:email-priority}
+      proto:
+        name: ${KAFKA_EMAIL_PROTO_TOPIC:email-proto}
+    consumer:
+      priority-group-id: ${KAFKA_EMAIL_PRIORITY_GROUP_ID:email-sender-group-priority}
+      proto-group-id: ${KAFKA_EMAIL_PROTO_GROUP_ID:email-sender-group-proto}
+      priority-concurrency: ${KAFKA_EMAIL_PRIORITY_CONCURRENCY:1}
+      proto-concurrency: ${KAFKA_EMAIL_PROTO_CONCURRENCY:1}
+      max-poll-records: ${KAFKA_EMAIL_MAX_POLL_RECORDS:5}
+    executors:
+      priority:
+        core-pool-size: ${KAFKA_EMAIL_PRIORITY_EXEC_CORE:1}
+        max-pool-size: ${KAFKA_EMAIL_PRIORITY_EXEC_MAX:1}
+        queue-capacity: ${KAFKA_EMAIL_PRIORITY_EXEC_QUEUE:20}
+      proto:
+        core-pool-size: ${KAFKA_EMAIL_PROTO_EXEC_CORE:1}
+        max-pool-size: ${KAFKA_EMAIL_PROTO_EXEC_MAX:1}
+        queue-capacity: ${KAFKA_EMAIL_PROTO_EXEC_QUEUE:20}
+
+# Prometheus / Actuator
+management:
+  endpoints:
+    enabled-by-default: true
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    prometheus:
+      enabled: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      instance: ${HOSTNAME}
+
+server:
+  port: 8080
+
+# Настройки для Loki и Logstash (если нужны динамически)
+logging:
+  level:
+    org:
+      springframework:
+        mail: DEBUG
+    com:
+      sun:
+        mail: DEBUG
+  loki:
+    url: ${LOGGING_LOKI_URL:http://localhost:3100/loki/api/v1/push}

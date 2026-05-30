@@ -1,0 +1,86 @@
+@startuml
+' A1. Компактная диаграмма деятельности user-service в стиле дорожек.
+
+skinparam backgroundColor white
+skinparam handwritten false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 14
+skinparam dpi 180
+skinparam monochrome true
+skinparam ArrowColor black
+skinparam ArrowThickness 1.2
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityStartColor white
+skinparam ActivityEndColor black
+skinparam SwimlaneBorderColor black
+skinparam SwimlaneTitleBackgroundColor white
+skinparam TitleFontStyle italic
+skinparam TitleFontSize 18
+
+title Работа с учетной записью: регистрация, вход, профиль, восстановление доступа
+
+|Пользователь|
+start
+:Выбор действия\nс учетной записью;
+
+|Фронтенд|
+:Открытие формы;
+if (Тип действия?) then (Регистрация)
+  :Отправка имени,\nemail и пароля;
+  |Бэкенд (user-service)|
+  :Проверка данных;
+  if (Email свободен?) then (Да)
+    :Создание пользователя\nи токена подтверждения;
+    :Отправка письма\nподтверждения email;
+    |Пользователь|
+    :Переход по ссылке\nиз письма;
+    |Бэкенд (user-service)|
+    :Подтверждение\nрегистрации;
+  else (Нет)
+    :Возврат ошибки\nрегистрации;
+  endif
+elseif (Вход)
+  :Отправка email\nи пароля;
+  |Бэкенд (user-service)|
+  :Проверка пароля\nи подтверждения email;
+  if (Данные верны?) then (Да)
+    :Создание refresh-сессии\nи access token;
+  else (Нет)
+    :Возврат ошибки входа;
+  endif
+elseif (Забыли пароль)
+  :Отправка email\nдля восстановления;
+  |Бэкенд (user-service)|
+  :Проверка email\nбез раскрытия аккаунта;
+  if (Пользователь найден?) then (Да)
+    :Создание временного\nпароля;
+    :Отправка письма\nвосстановления доступа;
+  else (Нет)
+    :Изменения не выполняются;
+  endif
+  :Возврат 200 OK;
+else (Профиль/сессия)
+  :Отправка запроса\nс access token;
+  |Бэкенд (user-service)|
+  :Проверка токена;
+  :Изменение профиля,\nпароля, аватара\nили завершение сессии;
+endif
+
+|Бэкенд (user-service)|
+if (Данные пользователя\nизменились?) then (Да)
+  :Публикация user-sync\nдля project-service;
+else (Нет)
+  :Синхронизация\nне требуется;
+endif
+
+|Фронтенд|
+:Показ результата\nоперации;
+
+|Пользователь|
+:Получение доступа\nили сообщения об ошибке;
+stop
+@enduml

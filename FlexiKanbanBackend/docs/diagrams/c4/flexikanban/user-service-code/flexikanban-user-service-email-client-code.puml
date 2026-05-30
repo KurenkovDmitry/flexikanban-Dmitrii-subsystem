@@ -1,0 +1,44 @@
+@startuml FlexiKanban User Service Email Client Code
+namespace FlexiKanbanUserService {
+
+' EmailServiceClient: локальный gRPC клиент, используется UserService.
+class EmailServiceClient {
+  - channel: ManagedChannel
+  - blockingStub: EmailServiceBlockingStub
+  +sendEmail(to: String, subject: String, body: String): void
+}
+
+' EmailServiceBlockingStub: сгенерированный gRPC stub из email.proto; методы соответствуют RPC.
+class EmailServiceBlockingStub {
+  - channel: ManagedChannel
+  +sendEmail(payload: EmailPayload2): SendEmailResponse
+}
+
+' EmailPayload2: сгенерированное protobuf сообщение с полями письма.
+class EmailPayload2 {
+  +to: String;
+  +subject: String;
+  +body: String
+}
+
+' SendEmailResponse: сгенерированное protobuf сообщение ответа.
+class SendEmailResponse {
+  +success: boolean;
+  +message: String
+}
+
+' ManagedChannel: тип gRPC канала; внутренности опущены.
+class ManagedChannel {
+  +shutdown(): ManagedChannel
+  +isShutdown(): boolean
+}
+
+EmailServiceClient --> ManagedChannel
+EmailServiceClient --> EmailServiceBlockingStub
+EmailServiceClient --> EmailPayload2
+EmailServiceBlockingStub --> SendEmailResponse
+EmailServiceBlockingStub --> ManagedChannel
+EmailServiceBlockingStub --> EmailPayload2
+
+}
+@enduml

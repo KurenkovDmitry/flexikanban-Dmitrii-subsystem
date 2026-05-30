@@ -1,0 +1,45 @@
+.container {
+    position: fixed;
+    right: 32px;
+    bottom: 32px;
+    z-index: 9998;
+}
+
+.motion {
+    display: inline-flex;
+    border-radius: 50%;
+}
+
+.fab:global(.MuiIconButton-root) {
+    width: 56px;
+    height: 56px;
+    color: var(--text-white);
+    background: linear-gradient(135deg, var(--accent-color) 0%, var(--board-section-accent) 100%) !important;
+    box-shadow: 0 6px 24px rgba(var(--board-section-accent-rgb), 0.4);
+    transition: box-shadow 0.3s ease;
+    backdrop-filter: saturate(100%) blur(0px) opacity(1);
+    -webkit-backdrop-filter: saturate(100%) blur(0px) opacity(1);
+}
+
+.fab:hover {
+    box-shadow: 0 8px 32px rgba(var(--board-section-accent-rgb), 0.55);
+}
+
+.icon {
+    font-size: 32px;
+}
+
+@media (max-width: 599px) {
+    .container {
+        right: 16px;
+        bottom: 16px;
+    }
+
+    .fab:global(.MuiIconButton-root) {
+        box-shadow: none;
+    }
+
+    .fab:hover {
+        box-shadow: none;
+    }
+}

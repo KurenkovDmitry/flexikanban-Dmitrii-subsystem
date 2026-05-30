@@ -1,0 +1,39 @@
+@use '../../../styles/abstracts/variables' as *;
+
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 30px;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  &--default {
+    background: rgba(var(--color-text-rgb), 0.08);
+    color: $color-text-muted;
+  }
+
+  &--success {
+    background: rgba(var(--color-success-rgb), 0.15);
+    color: $color-success;
+  }
+
+  &--warning {
+    background: rgba(var(--color-warning-rgb), 0.18);
+    color: $color-warning-strong;
+  }
+
+  &--danger {
+    background: rgba(var(--color-danger-rgb), 0.14);
+    color: $color-danger;
+  }
+
+  &--info {
+    background: rgba(var(--color-accent-rgb), 0.14);
+    color: $color-accent;
+  }
+}

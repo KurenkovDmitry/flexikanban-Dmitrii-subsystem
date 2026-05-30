@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Подтверждение доступа</title>
+    <link rel="stylesheet" href="{{ url_for('admin.static', filename='css/admin.css') }}" />
+  </head>
+  <body class="page page--login">
+    <div class="card">
+      <h1>{{ title }}</h1>
+      <p>{{ message }}</p>
+
+      {% if request_data %}
+      <div class="status status--muted user-access-consent__meta">
+        Пользователь: <code>{{ request_data.user_id }}</code><br />
+        Инициатор: <code>{{ request_data.requested_by }}</code><br />
+        Тип доступа: <strong>{{ request_data.access_scope or 'insights' }}</strong><br />
+        Канал доставки: <strong>{{ request_data.delivery_channel or 'email' }}</strong><br />
+        Истекает: <strong>{{ request_data.expires_at }}</strong><br />
+        Причина: {{ request_data.reason or 'Не указана' }}
+      </div>
+      {% endif %}
+
+      {% if status == 'pending' %}
+      <form method="post" class="user-access-consent__actions">
+        <button type="submit" name="action" value="approve">Разрешить</button>
+        <button type="submit" name="action" value="reject" class="secondary">Отклонить</button>
+      </form>
+      {% endif %}
+    </div>
+  </body>
+</html>

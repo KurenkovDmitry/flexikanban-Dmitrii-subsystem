@@ -1,0 +1,61 @@
+@startuml FlexiKanban User Service Outbox Processor Code
+namespace FlexiKanbanUserService {
+
+' OutboxProcessor: локальный планировщик, публикует события outbox.
+class OutboxProcessor {
+  - outboxRepository: OutboxRepository
+  - kafkaPublisher: KafkaPublisher
+  - outboxService: OutboxService
+  + processOutbox(): void
+}
+
+' OutboxRepository: локальный JPA репозиторий для выборки pending.
+class OutboxRepository {
+  + findTop10ByStatusOrderByCreatedAtAsc(status: String): List<OutboxEvent>
+}
+
+' KafkaPublisher: локальный wrapper для KafkaTemplate.
+class KafkaPublisher {
+  - kafkaTemplate: KafkaTemplate
+  + send(topic: String, key: String, payload: ByteArray, onSuccess: Runnable, onFailure: Runnable): void
+}
+
+' OutboxService: локальный сервис для rollback при ошибке.
+class OutboxService {
+  - outboxRepository: OutboxRepository
+  - userRepository: UserRepository
+  + rollbackAggregate(event: OutboxEvent): void
+}
+
+' OutboxEvent: локальная JPA сущность; поля отражают структуру записи.
+class OutboxEvent {
+  - id: Long
+  - aggregateId: String
+  - type: String
+  - payloadAfterBase64: String
+  - payloadBeforeBase64: String
+  - status: String
+  - retries: int
+  - createdAt: Instant
+  + getPayloadAfter(): ByteArray
+  + getPayloadBefore(): ByteArray
+}
+
+' KafkaTemplate: тип Spring Kafka; минимальные методы для наглядности.
+class KafkaTemplate {
+  + send(topic: String, key: String, payload: ByteArray): Object
+}
+
+' UserRepository: локальный JPA репозиторий; методы опущены.
+class UserRepository
+
+OutboxProcessor --> OutboxRepository
+OutboxProcessor --> KafkaPublisher
+OutboxProcessor --> OutboxService
+OutboxRepository --> OutboxEvent
+KafkaPublisher --> KafkaTemplate
+OutboxService --> OutboxRepository
+OutboxService --> UserRepository
+
+}
+@enduml

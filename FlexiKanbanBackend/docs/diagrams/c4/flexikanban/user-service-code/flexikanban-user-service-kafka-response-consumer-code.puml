@@ -1,0 +1,23 @@
+@startuml FlexiKanban User Service Kafka Response Consumer Code
+namespace FlexiKanbanUserService {
+
+' KafkaResponseConsumer: локальный @KafkaListener, обрабатывает ack ответы.
+class KafkaResponseConsumer {
+  +handleResponse(message: ByteArray): void
+}
+
+' OutboxRepository: локальный JPA репозиторий outbox.
+class OutboxRepository
+
+' OutboxService: локальный сервис для rollback.
+class OutboxService
+
+' AckProto: сгенерированное protobuf сообщение для ack.
+class AckProto
+
+KafkaResponseConsumer --> OutboxRepository
+KafkaResponseConsumer --> OutboxService
+KafkaResponseConsumer --> AckProto
+
+}
+@enduml

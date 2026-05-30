@@ -1,0 +1,259 @@
+digraph MicroservicesActivityA1 {
+  graph [
+    charset="UTF-8",
+    rankdir=TB,
+    splines=ortho,
+    compound=true,
+    concentrate=false,
+    nodesep=0.24,
+    ranksep=0.30,
+    pack=false,
+    margin=0.12,
+    pad=0.12,
+    size="33.11,23.39!",
+    ratio=fill,
+    bgcolor="white",
+    labelloc="t",
+    label="Диаграммы деятельности микросервисов подсистемы взаимодействия пользователей с веб-приложением управления проектами",
+    fontname="Arial",
+    fontsize=28
+  ];
+
+  node [
+    shape=rect,
+    style="rounded",
+    color="black",
+    penwidth=1.2,
+    fillcolor="white",
+    fontname="Arial",
+    fontsize=12,
+    margin="0.09,0.06"
+  ];
+
+  edge [
+    color="black",
+    penwidth=1.0,
+    fontname="Arial",
+    fontsize=10,
+    arrowsize=0.65
+  ];
+
+  subgraph cluster_a1_user {
+    label="A1. Пользователь и учетная запись";
+    color="black";
+    penwidth=1.4;
+    fontsize=16;
+    fontname="Arial";
+    margin=14;
+
+    a1_s [shape=circle, label="", width=0.20, height=0.20, style=filled, fillcolor="black"];
+    a1_req [label="Запрос пользователя:\nрегистрация, вход,\nпрофиль, пароль,\nаватар или выход"];
+    a1_check [label="user-service:\nвалидация формы,\nпароля, JWT или\nrefresh-сессии"];
+    a1_mail_q [shape=diamond, label="Нужно\nписьмо?"];
+    a1_email [label="email-service:\nпроверить письмо\nи поставить в\nemail-priority"];
+    a1_smtp [label="email-sender:\nотправить через SMTP"];
+    a1_apply [label="Создать/изменить:\nпользователя, email,\nпароль, avatar, safe mode,\nrefresh-сессию"];
+    a1_sync_q [shape=diamond, label="Данные\nпользователя\nизменены?"];
+    a1_outbox [label="Outbox user-service:\nопубликовать user-sync\nдля project-service"];
+    a1_ack [label="project-service:\nобновить локальную\nпроекцию пользователя\nи вернуть ack"];
+    a1_resp [label="Ответ клиенту:\naccess token, профиль,\nсессии или ошибка"];
+    a1_f [shape=doublecircle, label="", width=0.24, height=0.24];
+
+    a1_s -> a1_req -> a1_check -> a1_mail_q;
+    a1_mail_q -> a1_email [label="да"];
+    a1_email -> a1_smtp -> a1_apply;
+    a1_mail_q -> a1_apply [label="нет"];
+    a1_apply -> a1_sync_q;
+    a1_sync_q -> a1_outbox [label="да"];
+    a1_outbox -> a1_ack -> a1_resp;
+    a1_sync_q -> a1_resp [label="нет"];
+    a1_resp -> a1_f;
+  }
+
+  subgraph cluster_a2_project {
+    label="A2. Project-service: проекты, доски и доступ";
+    color="black";
+    penwidth=1.4;
+    fontsize=16;
+    fontname="Arial";
+    margin=14;
+
+    a2_s [shape=circle, label="", width=0.20, height=0.20, style=filled, fillcolor="black"];
+    a2_req [label="Команда клиента:\nпроект, доска, колонка,\nзадача, файл или чат"];
+    a2_auth [label="Локально проверить\nJWT по JWKS, session_id,\nsafe mode и роль"];
+    a2_access [shape=diamond, label="Доступ\nразрешен?"];
+    a2_deny [label="Вернуть 401/403/404\nбез изменения данных"];
+    a2_kind [label="Определить операцию:\nсоздать, прочитать,\nизменить, удалить,\nпереместить, загрузить"];
+    a2_save [label="Сохранить состояние:\nпроекты, доски,\nколонки, задачи,\nфайлы, chat-связки"];
+    a2_invite [shape=diamond, label="Это\nприглашение?"];
+    a2_invite_save [label="Создать invite token,\nправа доступа и письмо\nв email-proto"];
+    a2_moderation [shape=diamond, label="Есть текст\nили image hash\nдля проверки?"];
+    a2_job [label="Kafka:\nmoderation-project-jobs"];
+    a2_apply [label="Применить результат:\nmoderated поля,\nстатус ожидания,\nneeds_blur"];
+    a2_notify [label="Для notification-service:\nкандидаты по задачам,\nсрокам, исполнителям"];
+    a2_resp [label="Вернуть актуальное\nсостояние проекта,\nдоски или задачи"];
+    a2_f [shape=doublecircle, label="", width=0.24, height=0.24];
+
+    a2_s -> a2_req -> a2_auth -> a2_access;
+    a2_access -> a2_deny [label="нет"];
+    a2_deny -> a2_f;
+    a2_access -> a2_kind [label="да"];
+    a2_kind -> a2_save -> a2_invite;
+    a2_invite -> a2_invite_save [label="да"];
+    a2_invite_save -> a2_moderation;
+    a2_invite -> a2_moderation [label="нет"];
+    a2_moderation -> a2_job [label="да"];
+    a2_job -> a2_apply -> a2_resp;
+    a2_moderation -> a2_notify [label="служебный\nзапрос"];
+    a2_notify -> a2_resp;
+    a2_moderation -> a2_resp [label="нет"];
+    a2_resp -> a2_f;
+  }
+
+  subgraph cluster_a3_moderation {
+    label="A3. Moderation-service: проверка пользовательского контента";
+    color="black";
+    penwidth=1.4;
+    fontsize=16;
+    fontname="Arial";
+    margin=14;
+
+    a3_s [shape=circle, label="", width=0.20, height=0.20, style=filled, fillcolor="black"];
+    a3_job [label="Получить задание:\nKafka project/chat\nили HTTP file/text"];
+    a3_auth [label="Проверить источник:\nBearer user-service\nили admin key + HMAC"];
+    a3_rules [label="Загрузить правила:\nлексикон, image dictionary,\npolicy version"];
+    a3_type [shape=diamond, label="Тип\nконтента?"];
+    a3_text [label="Текст:\nнормализация,\nhard/soft lexicon,\nclean + warnings"];
+    a3_image [label="Изображение:\nsha256/dhash,\nexact/near duplicate,\nclean/warning/blocked"];
+    a3_state [label="Сохранить\nmoderation_state\nдля просмотра и EOD"];
+    a3_result [label="Вернуть результат:\nmoderated_text,\nclean, warnings,\nimage_status, needs_blur"];
+    a3_admin [label="Админ меняет правила:\nтермины или хэши"];
+    a3_eod [label="EOD recheck,\nесли изменилась\npolicy version"];
+    a3_f [shape=doublecircle, label="", width=0.24, height=0.24];
+
+    a3_s -> a3_job -> a3_auth -> a3_rules -> a3_type;
+    a3_type -> a3_text [label="текст"];
+    a3_type -> a3_image [label="изображение"];
+    a3_text -> a3_state;
+    a3_image -> a3_state;
+    a3_state -> a3_result -> a3_f;
+    a3_admin -> a3_eod -> a3_job [style=dashed, label="повторная\nпроверка"];
+  }
+
+  subgraph cluster_a4_notification {
+    label="A4. Notification-service: настройки и уведомления";
+    color="black";
+    penwidth=1.4;
+    fontsize=16;
+    fontname="Arial";
+    margin=14;
+
+    a4_s [shape=circle, label="", width=0.20, height=0.20, style=filled, fillcolor="black"];
+    a4_settings [label="Пользователь меняет\nнастройки уведомлений"];
+    a4_sso [label="Проверить профиль\nчерез user-service\n/profile/me"];
+    a4_save [label="Сохранить consent,\ntimezone, delivery slots,\nscope preferences"];
+    a4_notice [label="Вернуть настройки,\nслужебные notices\nили ack прочтения"];
+    a4_tick [label="Планировщик:\nсканирование слотов\nкаждые 60 минут"];
+    a4_stream [label="gRPC StreamCandidates\nк project-service\nс internal token"];
+    a4_candidates [label="project-service:\nнезакрытые задачи,\nсроки, исполнители,\neligible users"];
+    a4_filter [label="Фильтр:\nconsent, email_enabled,\nscope override, timezone,\nnotify_before"];
+    a4_sent [shape=diamond, label="В этот slot\nуже отправлялось?"];
+    a4_email [label="Jinja2-шаблон\nи Kafka email-proto"];
+    a4_log [label="Записать\nnotification_delivery_log"];
+    a4_f [shape=doublecircle, label="", width=0.24, height=0.24];
+
+    a4_s -> a4_settings -> a4_sso -> a4_save -> a4_notice -> a4_f;
+    a4_tick -> a4_stream -> a4_candidates -> a4_filter -> a4_sent;
+    a4_sent -> a4_f [label="да"];
+    a4_sent -> a4_email [label="нет"];
+    a4_email -> a4_log -> a4_f;
+  }
+
+  subgraph cluster_a5_email {
+    label="A5. Почтовая подсистема: email-service и email-sender";
+    color="black";
+    penwidth=1.4;
+    fontsize=16;
+    fontname="Arial";
+    margin=14;
+
+    a5_s [shape=circle, label="", width=0.20, height=0.20, style=filled, fillcolor="black"];
+    a5_src [label="Инициатор письма:\nuser-service, admin-panel,\nproject-service или\nnotification-service"];
+    a5_route [shape=diamond, label="Источник\nписьма?"];
+    a5_rest [label="email-service REST:\nпроверить admin JWT,\nполучателя, тему,\nтело и длины"];
+    a5_priority [label="Kafka email-priority\nдля регистрации,\nвосстановления,\nручной отправки"];
+    a5_proto [label="Kafka email-proto\nдля приглашений,\nуведомлений,\nрассылок"];
+    a5_consume [label="email-sender:\nпрочитать JSON\nили Protobuf"];
+    a5_smtp [label="Выбрать SMTP\nпо topic, собрать MIME\nи отправить"];
+    a5_ok [shape=diamond, label="Отправка\nуспешна?"];
+    a5_ack [label="Manual ack,\nжурнал и метрики"];
+    a5_retry [label="Fallback SMTP;\nпри ошибке не ack,\nповторная обработка"];
+    a5_f [shape=doublecircle, label="", width=0.24, height=0.24];
+
+    a5_s -> a5_src -> a5_route;
+    a5_route -> a5_rest [label="admin\nили user"];
+    a5_rest -> a5_priority -> a5_consume;
+    a5_route -> a5_proto [label="project\nили notification"];
+    a5_proto -> a5_consume;
+    a5_consume -> a5_smtp -> a5_ok;
+    a5_ok -> a5_ack [label="да"];
+    a5_ok -> a5_retry [label="нет"];
+    a5_retry -> a5_ack [label="успех"];
+    a5_retry -> a5_f [label="ошибка"];
+    a5_ack -> a5_f;
+  }
+
+  subgraph cluster_a6_admin {
+    label="A6. Admin-panel: сопровождение подсистемы";
+    color="black";
+    penwidth=1.4;
+    fontsize=16;
+    fontname="Arial";
+    margin=14;
+
+    a6_s [shape=circle, label="", width=0.20, height=0.20, style=filled, fillcolor="black"];
+    a6_login [label="Оператор открывает\nадмин-панель"];
+    a6_auth [label="SSO через user-service\nили owner fallback;\nсерверная сессия"];
+    a6_role [shape=diamond, label="admin/owner\nподтвержден?"];
+    a6_section [shape=diamond, label="Раздел\nуправления?"];
+    a6_users [label="Пользователи:\nроли, SSO-клиенты,\nimpersonation,\nсогласие на доступ"];
+    a6_mod [label="Модерация:\nлексикон, image hashes,\nstates, EOD recheck"];
+    a6_notif [label="Уведомления:\ndelivery slots,\nuser notices,\nмаркетинговые рассылки"];
+    a6_mail [label="Почта:\npriority email,\nmaintenance mail"];
+    a6_ops [label="Операции:\nLoki/Grafana,\nSwagger, Adminer,\nвнутренние документы"];
+    a6_result [label="Показать результат,\nошибку, журнал\nили метрику"];
+    a6_f [shape=doublecircle, label="", width=0.24, height=0.24];
+
+    a6_s -> a6_login -> a6_auth -> a6_role;
+    a6_role -> a6_f [label="нет"];
+    a6_role -> a6_section [label="да"];
+    a6_section -> a6_users [label="users/security"];
+    a6_section -> a6_mod [label="moderation"];
+    a6_section -> a6_notif [label="notifications"];
+    a6_section -> a6_mail [label="email"];
+    a6_section -> a6_ops [label="logs/docs/db"];
+    a6_users -> a6_result;
+    a6_mod -> a6_result;
+    a6_notif -> a6_result;
+    a6_mail -> a6_result;
+    a6_ops -> a6_result;
+    a6_result -> a6_f;
+  }
+
+  legend [
+    shape=note,
+    label="Условные обозначения: закругленный прямоугольник - действие, ромб - условие, черный круг - начало, двойной круг - завершение.\nREST/gRPC - синхронные внутренние вызовы; Kafka - асинхронные очереди. JWT проверяется локально по JWKS, admin-вызовы защищены internal token/HMAC.",
+    fontsize=11,
+    margin="0.12,0.08"
+  ];
+
+  { rank=same; a1_s; a2_s; a3_s; }
+  { rank=same; a4_s; a5_s; a6_s; }
+  a1_s -> a2_s [style=invis, weight=80];
+  a2_s -> a3_s [style=invis, weight=80];
+  a4_s -> a5_s [style=invis, weight=80];
+  a5_s -> a6_s [style=invis, weight=80];
+  a1_f -> a4_s [style=invis, weight=80];
+  a2_f -> a5_s [style=invis, weight=80];
+  a3_f -> a6_s [style=invis, weight=80];
+}

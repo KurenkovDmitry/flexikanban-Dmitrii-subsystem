@@ -1,0 +1,136 @@
+.card:global(.MuiPaper-root) {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 180px;
+    padding: 1.5rem;
+    overflow: hidden;
+    color: var(--text-color);
+    cursor: pointer;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: var(--card-shadow);
+    transition:
+        transform 0.2s ease-in-out,
+        box-shadow 0.2s ease-in-out,
+        border-color 0.2s ease-in-out;
+    box-sizing: border-box;
+}
+
+.card:hover {
+    transform: scale(1.02);
+    border-color: var(--accent-color);
+    box-shadow: var(--card-hover-shadow);
+}
+
+.cardDragging:global(.MuiPaper-root) {
+    box-shadow: var(--card-hover-shadow);
+}
+
+.cardDragging:hover {
+    transform: none;
+    border-color: var(--border-color);
+}
+
+.content:global(.MuiCardContent-root) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 0;
+}
+
+.content:global(.MuiCardContent-root:last-child) {
+    padding-bottom: 0;
+}
+
+.headerRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.boardIconShell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    color: var(--accent-color);
+    background: var(--accent-surface-hover);
+    border-radius: 4px;
+}
+
+.boardIcon {
+    font-size: 18px;
+}
+
+.titleWrapper {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.title:global(.MuiTypography-root) {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.dragHandle:global(.MuiButtonBase-root) {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    color: var(--text-color-2);
+    opacity: 0.4;
+    cursor: grab;
+    touch-action: none;
+}
+
+.dragHandle:hover {
+    color: var(--accent-color);
+    opacity: 1;
+}
+
+.description:global(.MuiTypography-root) {
+    display: -webkit-box;
+    margin-top: 12px;
+    margin-bottom: 4px;
+    overflow: hidden;
+    color: var(--text-color-2);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.actions:global(.MuiCardActions-root) {
+    justify-content: flex-end;
+    gap: 0;
+    margin-top: auto;
+    padding: 4px 0 0;
+    opacity: 0.8;
+}
+
+.actions:hover {
+    opacity: 1;
+}
+
+.actionButton:global(.MuiButtonBase-root) {
+    padding: 4px;
+    color: var(--text-color-2);
+}
+
+.deleteButton:global(.MuiButtonBase-root) {
+    padding: 4px;
+}
+
+.actionIcon:global(.MuiSvgIcon-root) {
+    font-size: 24px;
+}
+
+@media (max-width: 599px) {
+    .card:global(.MuiPaper-root) {
+        min-height: auto;
+        padding: 1rem;
+    }
+}

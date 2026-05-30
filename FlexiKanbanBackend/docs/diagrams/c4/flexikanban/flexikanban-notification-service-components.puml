@@ -1,0 +1,30 @@
+@startuml FlexiKanban notification-service Components
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container_Boundary(notify, "notification-service (Python)") {
+    Component(scheduler, "Scheduler (daily_loop)", "asyncio", "Запускает рассылку по расписанию")
+    Component(dispatcher, "Dispatcher", "Use-case", "Получает recipients, рендерит шаблоны, дергает senders")
+    Component(grpcClient, "GrpcNotificationClient", "gRPC client", "GetRecipients/GetTokens")
+    Component(template, "YamlTemplateLoader", "Adapter", "Читает configs/*_messages.yaml и кеширует")
+    Component(senderTg, "TelegramSender", "Adapter", "HTTP отправка в Telegram")
+    Component(senderVk, "VkSender", "Adapter", "HTTP отправка в VK")
+    Component(senderEmail, "EmailKafkaSender", "Adapter", "Публикует email события в Kafka")
+}
+
+Container_Ext(kafkaCore, "Kafka (core)", "Kafka", "email_events/telegram_events/vk_events")
+System_Ext(notificationProvider, "Notification provider (gRPC)", "gRPC", "Источник recipients и токенов")
+System_Ext(telegram, "Telegram API", "HTTP")
+System_Ext(vk, "VK API", "HTTP")
+
+Rel(scheduler, dispatcher, "Запуск run_once")
+Rel(dispatcher, grpcClient, "gRPC запросы")
+Rel(dispatcher, template, "Чтение шаблонов")
+Rel(dispatcher, senderTg, "Отправка по каналу telegram")
+Rel(dispatcher, senderVk, "Отправка по каналу vk")
+Rel(dispatcher, senderEmail, "Отправка по каналу email")
+Rel(grpcClient, notificationProvider, "GetRecipients/GetTokens")
+Rel(senderTg, telegram, "HTTP API")
+Rel(senderVk, vk, "HTTP API")
+Rel(senderEmail, kafkaCore, "Kafka produce email_events")
+
+@enduml

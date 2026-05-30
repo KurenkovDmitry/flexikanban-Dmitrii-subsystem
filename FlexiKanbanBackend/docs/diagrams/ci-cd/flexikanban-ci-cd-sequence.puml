@@ -1,0 +1,130 @@
+@startuml FlexiKanban CI CD Overview
+title FlexiKanban CI/CD - обзорная sequence-диаграмма
+
+autonumber
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #2f3a4a
+  ActorBorderColor #2f3a4a
+  ParticipantBorderColor #2f3a4a
+  LifeLineBorderColor #8a94a6
+  LifeLineBackgroundColor #f7f9fc
+  BoxBorderColor #8a94a6
+  BoxBackgroundColor #f7f9fc
+  GroupBorderColor #6b7280
+  GroupBackgroundColor #ffffff
+}
+skinparam maxMessageSize 160
+
+actor "Разработчик" as Dev
+participant "GitHub\nPR / push / manual run" as GitHub
+
+box "CI Baseline (.github/workflows/ci.yml)" #eef6ff
+participant "CI workflow\npermissions: contents:read\nconcurrency: ci-*" as CI
+participant "workflow-security\npin check" as WFSec
+participant "shell-syntax\nbash -n scripts" as Shell
+participant "changes\nscope detector" as Changes
+participant "service test jobs\nparallel conditional jobs" as Tests
+participant "ci-status\nbranch protection gate" as CIStatus
+end box
+
+box "Deploy Production (.github/workflows/deploy.yml)" #fff7ed
+participant "Deploy workflow\nconcurrency: deploy-main" as Deploy
+participant "production environment\napproval gate" as Env
+participant "security-gates\ncontext + secrets + SSH" as Gates
+participant "prepare-release\ncheckout + SCP" as Prep
+participant "deploy-release\nfull stack" as Full
+participant "deploy-backend-service\nselected services" as Backend
+participant "post-deploy\ncontainer snapshot" as Post
+end box
+
+box "Production server" #f0fdf4
+participant "SSH server\n/home/flexikanban/flexikanban-backend" as Server
+participant "Docker Compose\nmain stack + monitoring" as Compose
+database "Docker volumes\nservice DB data" as Volumes
+participant "Nginx\nflexikanban.conf" as Nginx
+participant "Monitoring\nLoki/Promtail/Grafana/Prometheus" as Monitoring
+end box
+
+== CI ==
+
+Dev -> GitHub: Открывает PR в main\nили пушит merge/squash-коммит в main\nили запускает workflow вручную
+GitHub -> CI: Запускает CI Baseline
+
+par обязательные проверки
+  CI -> WFSec: Проверяет, что все `uses:` закреплены\nполным 40-символьным commit SHA
+else обязательные проверки
+  CI -> Shell: Проверяет shell-скрипты через `bash -n`
+end
+
+alt обязательные проверки упали
+  CI -> CIStatus: Собирает красный итог
+  CIStatus -> GitHub: Публикует красный `CI Status`
+  GitHub --> Dev: Мерж и автодеплой заблокированы
+else обязательные проверки прошли
+  CI -> Changes: Определяет измененные сервисы\nпо diff, сообщению коммита и тегу `[test]`
+  Changes -> Tests: Передает флаги запуска тестов
+  Tests -> Tests: Параллельно запускает только нужные наборы тестов:\nGo, Maven, Python unittest
+  Tests -> CIStatus: Передает результаты тестовых заданий
+  CIStatus -> GitHub: Публикует зеленый или красный `CI Status`
+end
+
+== CD ==
+
+alt CI на main успешен
+  GitHub -> Deploy: Запускает `workflow_run`
+else ручной запуск
+  Dev -> GitHub: Запускает `Deploy Production`\nс выбранными входными параметрами
+  GitHub -> Deploy: Передает `workflow_dispatch`
+end
+
+Deploy -> Env: Запрашивает подтверждение окружения `production`
+Env --> Gates: Рецензент подтверждает деплой
+Deploy -> Gates: Проверяет контекст, deploy_mode,\nобязательные секреты и SSH-отпечаток
+Gates -> Prep: Передает deploy_ref, режим деплоя,\nbackend_services, rebuild_db, backup_db
+Prep -> Server: Создает каталог релиза,\nчистит устаревшие контейнеры и копирует проект по SCP
+
+alt deploy_mode == full
+  Deploy -> Full: Запускает полный деплой
+  Full -> Server: Копирует общий `.env`, проверяет compose,\nготовит сети, nginx и тома
+  Full -> Monitoring: Поднимает стек мониторинга
+  Full -> Compose: Собирает образы и запускает основной стек\nс profile admin и масштабированием moderation-service
+  Full -> Volumes: При необходимости делает резервную копию\nили пересоздает тома БД
+  Full -> Nginx: Применяет конфиг из нового `current`
+  alt запуск не прошел
+    Full -> Compose: Собирает диагностику и останавливает упавший релиз
+    Full -> Server: При наличии OLD_RELEASE переключает `current` назад
+  else запуск прошел
+    Full -> Server: Оставляет последние 3 каталога релизов
+  end
+else deploy_mode == backend-service
+  Deploy -> Backend: Пересобирает и пересоздает\nтолько выбранные backend-сервисы
+  Backend -> Compose: Запускает сервисы через `--no-deps`\nбез рестарта DB и зависимостей
+end
+
+Deploy -> Post: Запускает post-deploy проверку
+Post -> Server: Выполняет `docker ps --format`
+Server --> GitHub: Возвращает таблицу контейнеров
+GitHub --> Dev: Показывает итог задания деплоя
+
+note over CI, CIStatus
+  Детальная CI-диаграмма:
+  flexikanban-ci-baseline-sequence.puml
+end note
+
+note over Deploy, Prep
+  Детальная диаграмма deploy gates + prepare:
+  flexikanban-cd-gates-prepare-sequence.puml
+end note
+
+note over Full, Monitoring
+  Детальная диаграмма full deploy:
+  flexikanban-cd-full-deploy-sequence.puml
+end note
+
+note over Backend, Post
+  Детальная диаграмма backend-only + post-deploy:
+  flexikanban-cd-backend-postdeploy-sequence.puml
+end note
+
+@enduml

@@ -1,0 +1,29 @@
+@startuml FlexiKanban chat-service Components
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Person(user, "Клиент чата", "gRPC/HTTP клиент")
+
+Container_Boundary(chatSvc, "chat-service (Go)") {
+    Component(grpcServer, "gRPC Server + grpcui", "gRPC", "CreateChat, PostMessage, InitializeSchema")
+    Component(httpAdmin, "HTTP Admin/Health", "HTTP", "Healthcheck, schema init, swagger stub")
+    Component(usecase, "ChatUseCase", "Application", "Бизнес-логика чатов, schema init")
+    Component(repo, "CassandraRepository", "Adapter", "CRUD чатов/сообщений")
+    Component(kafkaPublisher, "KafkaPublisher", "Adapter", "Публикация chat-events")
+    Component(schema, "Schema bootstrapper", "Infra", "Создание keyspace/таблиц")
+}
+
+ContainerDb(chatDb, "Cassandra", "Cassandra", "Чаты и сообщения")
+Container_Ext(kafkaChat, "Kafka (chat)", "Kafka", "chat-events")
+
+Rel(user, grpcServer, "gRPC/grpcui")
+Rel(user, httpAdmin, "HTTP health/schema")
+Rel(grpcServer, usecase, "Вызывает use-case")
+Rel(httpAdmin, usecase, "Вызывает use-case")
+Rel(usecase, repo, "Чтение/запись")
+Rel(repo, chatDb, "Cassandra driver")
+Rel(usecase, kafkaPublisher, "Публикует события")
+Rel(kafkaPublisher, kafkaChat, "Kafka produce")
+Rel(usecase, schema, "DDL init")
+Rel(schema, chatDb, "Создание схемы")
+
+@enduml

@@ -1,0 +1,146 @@
+.section {
+    display: flex;
+    flex-direction: column;
+}
+
+.title {
+    margin: 0 0 16px;
+    color: var(--text-color-2);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.skeletonList {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.skeletonItem:global(.MuiSkeleton-root) {
+    border-radius: 12px;
+    background-color: var(--border-color);
+}
+
+.emptyState {
+    margin: 0;
+    padding: 32px 0;
+    color: var(--text-color-2);
+    font-size: 0.875rem;
+    text-align: center;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sessionCard {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.sessionCardCurrent {
+    border-color: var(--accent-surface-border-strong);
+    background: var(--accent-surface-faint);
+}
+
+.sessionIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--accent-surface-hover);
+    color: var(--accent-color);
+}
+
+.sessionInfo {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.sessionMeta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sessionClient {
+    margin: 0;
+    overflow: hidden;
+    max-width: 100%;
+    color: var(--text-color);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.currentChip:global(.MuiChip-root) {
+    height: 18px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    background-color: var(--accent-surface-strong);
+    color: var(--accent-color);
+}
+
+.sessionDate {
+    margin: 0;
+    color: var(--text-color-2);
+    font-size: 0.75rem;
+}
+
+.sessionTerminate {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--error-text);
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.sessionTerminate:hover:not(:disabled) {
+    background: var(--danger-surface-hover);
+}
+
+.sessionTerminate:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.terminateSpinner:global(.MuiCircularProgress-root) {
+    color: var(--error-text);
+}
+
+@media (max-width: 420px) {
+    .sessionCard {
+        flex-wrap: wrap;
+    }
+
+    .sessionInfo {
+        width: calc(100% - 48px);
+    }
+
+    .sessionTerminate {
+        margin-left: auto;
+    }
+}

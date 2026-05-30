@@ -1,0 +1,49 @@
+:root {
+  color-scheme: only dark;
+}
+
+body.adminer-login-page {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: #111;
+  color: #ddd;
+}
+
+.adminer-login-card {
+  padding: 2rem;
+  border-radius: 12px;
+  border: 1px solid #333;
+  background: #1b1b1b;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.4);
+  max-width: 360px;
+  text-align: center;
+}
+
+.adminer-login-card h1 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+}
+
+.adminer-login-card p {
+  margin: 0 0 1.4rem;
+  font-size: 0.95rem;
+  color: #9aa3c0;
+}
+
+.adminer-login-card button {
+  padding: 0.8rem 1.6rem;
+  border: none;
+  border-radius: 10px;
+  background: #5a7bd8;
+  color: #fff;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.is-hidden {
+  display: none;
+}

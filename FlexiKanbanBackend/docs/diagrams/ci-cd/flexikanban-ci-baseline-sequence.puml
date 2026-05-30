@@ -1,0 +1,165 @@
+@startuml FlexiKanban CI Baseline Sequence
+title FlexiKanban CI Baseline - подробная sequence-диаграмма
+
+autonumber
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #2f3a4a
+  ActorBorderColor #2f3a4a
+  ParticipantBorderColor #2f3a4a
+  LifeLineBorderColor #8a94a6
+  LifeLineBackgroundColor #f7f9fc
+  BoxBorderColor #8a94a6
+  BoxBackgroundColor #f7f9fc
+  GroupBorderColor #6b7280
+  GroupBackgroundColor #ffffff
+}
+skinparam maxMessageSize 170
+
+actor "Разработчик" as Dev
+participant "GitHub\nPR / push / manual run" as GitHub
+database "Repository\nFlexiKanbanBackend" as Repo
+
+box "CI Baseline (.github/workflows/ci.yml)" #eef6ff
+participant "CI workflow\npermissions: contents:read\nconcurrency: ci-*" as CI
+participant "workflow-security\npin check" as WFSec
+participant "shell-syntax\nbash -n scripts" as Shell
+participant "changes\nscope detector" as Changes
+participant "service test jobs\nparallel conditional jobs" as Tests
+participant "ci-status\nbranch protection gate" as CIStatus
+end box
+
+== Запуск CI ==
+
+Dev -> GitHub: Открывает PR в main\nили пушит merge/squash-коммит в main\nили запускает CI Baseline вручную
+GitHub -> CI: Запускает CI Baseline
+CI -> CI: Применяет права `contents: read`
+CI -> CI: Применяет группу параллельности `ci-workflow-ref`\nи отменяет старый запуск на том же ref
+
+par обязательная проверка: workflow-security
+  CI -> WFSec: Забирает репозиторий\nfetch-depth=1\npersist-credentials=false
+  WFSec -> Repo: Читает `.github/workflows/*.yml`
+  WFSec -> WFSec: Находит каждую ссылку `uses:`
+  WFSec -> WFSec: Требует полный 40-символьный SHA коммита\nи допускает только динамические ссылки GitHub expression
+  alt найдена action без pin по SHA
+    WFSec --> CI: Возвращает ошибку с диагностикой `file:line`
+  else все actions закреплены по SHA
+    WFSec --> CI: Возвращает успех
+  end
+else обязательная проверка: shell-syntax
+  CI -> Shell: Забирает репозиторий\nfetch-depth=1\npersist-credentials=false
+  Shell -> Repo: Ищет `scripts/**/*.sh`
+  Shell -> Shell: Запускает `bash -n` для каждого shell-скрипта
+  alt есть синтаксическая ошибка
+    Shell --> CI: Возвращает ошибку
+  else все скрипты разобраны успешно
+    Shell --> CI: Возвращает успех
+  end
+end
+
+alt workflow-security или shell-syntax завершился ошибкой
+  CI -> CIStatus: Агрегирует упавшую обязательную проверку
+  CIStatus -> GitHub: Публикует красный `CI Status`
+  GitHub --> Dev: Блокирует мерж PR;\nавтодеплой не может стартовать
+else обязательные проверки прошли
+  CI -> Changes: Запускает Detect Changed Services
+  Changes -> Repo: Забирает репозиторий fetch-depth=0\npersist-credentials=false
+  Changes -> Changes: Определяет базовый и целевой коммиты\nPR: base.sha..head.sha\npush: before..github.sha\nручной запуск: run_all_tests=true
+  Changes -> Repo: Читает сообщения коммитов\nи список измененных файлов
+  Changes -> Changes: Если коммит содержит `[test]`,\nвыставляет run_all_tests=true
+  Changes -> Changes: Сопоставляет пути с флагами сервисов:\nmoderation-service/*, user-service/*,\nnotification-service/*, email-service/*,\nemail-sender/*, project-service-main/*,\nchat-service/*, admin_panel/*,\nа также CI-скрипты и генераторы отчетов сервисов
+  Changes -> GitHub: Записывает решение по области проверки в `GITHUB_STEP_SUMMARY`
+  Changes --> CI: Возвращает логические флаги измененных сервисов
+
+  par тесты moderation-service
+    opt `moderation_changed == true`
+      CI -> Tests: Забирает репозиторий
+      Tests -> Tests: Показывает версии Go и Python
+      Tests -> Repo: Запускает `scripts/ci/run-moderation-tests.sh`
+      Tests -> Tests: Выполняет `go test ./... -json -count=1`\nвнутри `moderation-service`
+      Tests -> Tests: Собирает отчет через\n`moderation_test_report.py`
+      Tests -> GitHub: Публикует матрицу, итоги по категориям,\nаннотации упавших тестов и сводку шага
+    end
+  else тесты user-service
+    opt `user_changed == true`
+      CI -> Tests: Забирает репозиторий
+      Tests -> Tests: Устанавливает OpenJDK 21,\nprotobuf compiler,\ngRPC Java plugin
+      Tests -> Tests: Закрепляет `JAVA_HOME` на Java 21
+      Tests -> Repo: Запускает `scripts/ci/run-user-service-tests.sh`
+      Tests -> Tests: Выполняет `./mvnw test -DskipITs -DtrimStackTrace=false`
+      Tests -> Tests: Собирает отчет через\n`user_service_test_report.py`
+      Tests -> GitHub: Публикует матрицу unit/controller/security\nи аннотации падений
+    end
+  else тесты notification-service
+    opt `notification_changed == true`
+      CI -> Tests: Забирает репозиторий
+      Tests -> Tests: Показывает версию Python
+      Tests -> Tests: Устанавливает FastAPI, httpx,\npydantic, python-dotenv, jinja2
+      Tests -> Repo: Запускает `scripts/ci/run-notification-service-tests.sh`
+      Tests -> Tests: Выполняет `python3 -m unittest discover`\nвнутри `notification-service`
+      Tests -> Tests: Собирает отчет через\n`notification_service_test_report.py`
+      Tests -> GitHub: Публикует сводку по config/template/scheduler/API\nи аннотации
+    end
+  else тесты email-service
+    opt `email_changed == true`
+      CI -> Tests: Забирает репозиторий
+      Tests -> Tests: Устанавливает OpenJDK 21\nи экспортирует пути Java 21
+      Tests -> Repo: Запускает `scripts/ci/run-email-service-tests.sh`
+      Tests -> Tests: Выполняет `./mvnw test -DskipITs -DtrimStackTrace=false`
+      Tests -> Tests: Собирает отчет через\n`email_service_test_report.py`
+      Tests -> GitHub: Публикует сводку по REST/gRPC/Kafka/security\nи аннотации
+    end
+  else тесты email-sender
+    opt `email_sender_changed == true`
+      CI -> Tests: Забирает репозиторий
+      Tests -> Tests: Устанавливает OpenJDK 21\nи экспортирует пути Java 21
+      Tests -> Repo: Запускает `scripts/ci/run-email-sender-tests.sh`
+      Tests -> Tests: Выполняет `./mvnw test -DskipITs -DtrimStackTrace=false`
+      Tests -> Tests: Собирает отчет через\n`email_sender_test_report.py`
+      Tests -> GitHub: Публикует сводку по Kafka/SMTP/metrics/security\nи аннотации
+    end
+  else тесты project-service
+    opt `project_changed == true`
+      CI -> Tests: Забирает репозиторий
+      Tests -> Tests: Показывает версии Go и Python
+      Tests -> Repo: Запускает `scripts/ci/run-project-service-tests.sh`
+      Tests -> Tests: Выполняет `go test ./internal/app ./internal/adapters/http\n-json -count=1`
+      Tests -> Tests: Собирает отчет через\n`project_service_test_report.py`
+      Tests -> GitHub: Публикует матрицу app/http\nи аннотации падений
+    end
+  else тесты chat-service
+    opt `chat_changed == true`
+      CI -> Tests: Забирает репозиторий
+      Tests -> Tests: Показывает версии Go и Python
+      Tests -> Repo: Запускает `scripts/ci/run-chat-service-tests.sh`
+      Tests -> Tests: Выполняет `go test ./... -json -count=1`\nвнутри `chat-service`
+      Tests -> Tests: Агрегирует stdout/stderr через\n`chat_service_test_report.py`
+      Tests -> GitHub: Публикует матрицу package/test\nи аннотации падений
+    end
+  else тесты admin-panel
+    opt `admin_panel_changed == true`
+      CI -> Tests: Забирает репозиторий
+      Tests -> Tests: Показывает версию Python
+      Tests -> Tests: Устанавливает `admin_panel/requirements.txt`
+      Tests -> Repo: Запускает `scripts/ci/run-admin-panel-tests.sh`
+      Tests -> Tests: Выполняет unittest suite\nи агрегирует `admin_panel_test_report.py`
+      Tests -> GitHub: Публикует сводку по web/auth/Loki/docs/API\nи аннотации
+    end
+  end
+
+  Tests --> CIStatus: Тестовые задания завершаются со статусом\n`success`, `failure` или `skipped`
+  Changes --> CIStatus: Передает выходные данные по области проверки
+  WFSec --> CIStatus: Передает результат обязательной проверки
+  Shell --> CIStatus: Передает результат обязательной проверки
+  CIStatus -> CIStatus: Требует workflow-security=success\nshell-syntax=success\nchanges=success
+  CIStatus -> CIStatus: Требует, чтобы каждое задание сервиса\nбыло `success` или `skipped`
+  alt любое обязательное или выбранное задание упало
+    CIStatus -> GitHub: Публикует красный `CI Status`
+    GitHub --> Dev: Блокирует мерж по защите ветки;\nдеплой через `workflow_run` не запустится
+  else все обязательные проверки зеленые
+    CIStatus -> GitHub: Публикует зеленый `CI Status`
+    GitHub --> Dev: PR можно мержить;\npush в main может запустить деплой
+  end
+end
+
+@enduml

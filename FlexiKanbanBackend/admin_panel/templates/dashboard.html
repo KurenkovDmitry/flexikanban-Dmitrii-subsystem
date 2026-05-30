@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Admin Panel</title>
+    <link rel="stylesheet" href="{{ url_for('admin.static', filename='css/admin.css') }}" />
+  </head>
+  <body class="page" data-docs-page-url="{{ url_for('admin.docs_page') }}">
+    <header class="header">
+      <div class="header__inner">
+        <h1>Внутренняя админка</h1>
+        <nav class="header__actions">
+          <span class="header__role">{{ auth_role }}</span>
+          <button id="docs-button" class="doc-folder" title="Документация">
+            <svg class="doc-folder-icon" viewBox="0 0 24 24">
+              <path d="M10 4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4
+                       a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6z"/>
+            </svg>
+          </button>
+          <a href="{{ url_for('admin.logout') }}" class="header__logout">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 2H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M11 11l3-3-3-3M14 8H6"/>
+            </svg>
+            Выйти
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="panel">
+        <h2>Логи сервисов</h2>
+        <p class="hint">Для `user-service`, `email-service` и `email-sender` логи читаются из Loki.</p>
+        <div class="log-controls">
+          {% for service in services %}
+          <button class="log-button" type="button" data-service="{{ service }}">{{ service }}</button>
+          {% endfor %}
+        </div>
+        <pre id="logs" class="log-output">Выберите сервис, чтобы загрузить последние логи.</pre>
+      </section>
+
+      {% if owner_mode %}
+      {#      <section class="panel panel--owner-security">#}
+      {#        <h2>Owner Access List</h2>#}
+      {#        <p class="hint">Доступ владельца ограничен IP-адресами из этого списка.</p>#}
+      {#        <form id="owner-ip-form" class="grid-form grid-form--owner-security">#}
+      {#          <label>#}
+      {#            IP адрес#}
+      {#            <input id="owner-ip-value" type="text" placeholder="95.174.95.196" required />#}
+      {#          </label>#}
+      {#          <div class="grid-form-actions">#}
+      {#            <button type="submit">Добавить IP</button>#}
+      {#            <button id="owner-ip-refresh" type="button" class="secondary">Обновить</button>#}
+      {#          </div>#}
+      {#        </form>#}
+      {#        <div id="owner-ip-status" class="status status--muted">Загрузка...</div>#}
+      {#        <div id="owner-ip-list" class="adminer-connection-list"></div>#}
+      {#      </section>#}
+
+      <section class="panel panel--owner-admin">
+        <h2>Owner: роли admin</h2>
+        <p class="hint">Выдача/отзыв роли admin для существующих аккаунтов user-service.</p>
+        <form id="owner-admin-form" class="grid-form grid-form--owner-admin">
+          <label>
+            Email пользователя
+            <input id="owner-admin-email" type="email" placeholder="admin@example.com" required />
+          </label>
+          <div class="grid-form-actions">
+            <button type="submit">Выдать admin</button>
+            <button id="owner-admin-refresh" type="button" class="secondary">Обновить список</button>
+          </div>
+        </form>
+        <div id="owner-admin-status" class="status status--muted">Ожидание действия.</div>
+        <div id="owner-admin-list" class="adminer-connection-list"></div>
+        <pre id="owner-admin-output" class="log-output log-output--owner-admin">Результат операции появится здесь.</pre>
+      </section>
+
+      <section class="panel panel--owner-sso">
+        <h2>Owner: SSO клиенты</h2>
+        <p class="hint">Параметры подключения к SSO и управление trusted clients для внешних серверов и ноутбуков.</p>
+
+        <div class="panel-subsection">
+          <h3 class="panel-subsection__title">Параметры подключения</h3>
+          <div id="owner-sso-config" class="adminer-connection-list"></div>
+        </div>
+
+        <div class="panel-subsection">
+          <h3 class="panel-subsection__title">Создать trusted client</h3>
+          <form id="owner-sso-form" class="grid-form grid-form--owner-sso">
+            <label>
+              Display name
+              <input id="owner-sso-display-name" type="text" placeholder="laptop smoke test" required />
+            </label>
+            <label>
+              Description
+              <input id="owner-sso-description" type="text" placeholder="manual verification" />
+            </label>
+            <label class="owner-sso-checkbox">
+              <input id="owner-sso-allow-introspection" type="checkbox" checked />
+              <span>Разрешить introspection</span>
+            </label>
+            <div class="grid-form-actions">
+              <button type="submit">Создать клиента</button>
+              <button id="owner-sso-refresh" type="button" class="secondary">Обновить</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="owner-sso-status" class="status status--muted">Загрузка...</div>
+        <div id="owner-sso-list" class="adminer-connection-list"></div>
+        <pre id="owner-sso-output" class="log-output log-output--owner-sso">Параметры подключения и секреты появятся здесь.</pre>
+      </section>
+      {% endif %}
+
+      <section class="panel panel--user-access">
+        <h2>Доступ к данным пользователя</h2>
+        <p class="hint">Администратор видит только сводку проектов после подтверждения пользователя.</p>
+        <div class="panel-subsection">
+          <h3 class="panel-subsection__title">Запрос доступа</h3>
+          <form id="user-access-form" class="grid-form grid-form--user-access">
+            <label>
+              User ID
+              <input id="user-access-user-id" type="text" placeholder="UUID пользователя" required />
+            </label>
+            <label>
+              Причина запроса
+              <input id="user-access-reason" type="text" placeholder="Например: поддержка инцидента" />
+            </label>
+            <label>
+              Тип доступа
+              <select id="user-access-scope">
+                <option value="insights">Сводка</option>
+                <option value="simulate">Симуляция</option>
+                <option value="delete">Delete-доступ</option>
+              </select>
+            </label>
+            <label>
+              Канал доставки
+              <select id="user-access-channel">
+                <option value="email">Email</option>
+                <option value="notification">Уведомление</option>
+              </select>
+            </label>
+            <label>
+              TTL, часы
+              <input id="user-access-expires-hours" type="number" min="1" max="720" value="24" />
+            </label>
+            <div class="grid-form-actions">
+              <button type="submit">Запросить доступ</button>
+              <button id="user-access-load-insights" type="button" class="secondary">Показать сводку</button>
+              <button id="user-access-refresh-requests" type="button" class="secondary">История</button>
+              <button id="user-access-start-simulation" type="button" class="secondary">Симуляция</button>
+            </div>
+          </form>
+        </div>
+        <div id="user-access-status" class="status status--muted">Ожидание действия.</div>
+        <div class="panel-outputs panel-outputs--user-access">
+          <pre id="user-access-approve-link" class="log-output log-output--compact"></pre>
+          <pre id="user-access-requests" class="log-output log-output--compact"></pre>
+          <pre id="user-access-insights" class="log-output log-output--wide"></pre>
+          <pre id="user-access-simulation" class="log-output log-output--wide"></pre>
+        </div>
+      </section>
+
+      <section class="panel panel--marketing">
+        <h2>Маркетинговая рассылка</h2>
+        <p class="hint">Отправка только пользователям, подписанным на рекламную рассылку.</p>
+
+        <div class="panel-subsection">
+          <h3 class="panel-subsection__title">Конструктор шаблона</h3>
+          <form id="marketing-template-form" class="grid-form grid-form--marketing-template">
+            <input id="marketing-template-id" type="hidden" />
+            <label>
+              Слаг шаблона
+              <input id="marketing-template-slug" type="text" placeholder="weekly-news" required />
+            </label>
+            <label>
+              Название шаблона
+              <input id="marketing-template-name" type="text" placeholder="Еженедельная рассылка" required />
+            </label>
+            <label>
+              Шаблон темы
+              <input id="marketing-template-subject" type="text" placeholder="FlexiKanban: {{content}}" required />
+            </label>
+            <div class="grid-form-actions">
+              <button id="marketing-template-save" type="submit">Сохранить шаблон</button>
+              <button id="marketing-template-cancel" type="button" class="secondary" hidden>Отмена</button>
+              <button id="marketing-template-refresh" type="button" class="secondary">Обновить список</button>
+            </div>
+          </form>
+
+          <div class="marketing-builder">
+            <div class="marketing-builder__toolbar">
+              <label>
+                Добавить блок
+                <select id="marketing-builder-add-type">
+                  <option value="heading">Заголовок</option>
+                  <option value="text">Текст</option>
+                  <option value="image">Картинка</option>
+                  <option value="button">Кнопка</option>
+                  <option value="divider">Разделитель</option>
+                  <option value="spacer">Отступ</option>
+                  <option value="html">HTML блок</option>
+                </select>
+              </label>
+              <div class="grid-form-actions">
+                <button id="marketing-builder-add" type="button" class="secondary">Добавить блок</button>
+                <button id="marketing-builder-reset" type="button" class="secondary">Очистить конструктор</button>
+              </div>
+            </div>
+
+            <div class="marketing-builder__grid">
+              <div class="marketing-builder__column">
+                <h4>Блоки письма</h4>
+                <div id="marketing-builder-blocks" class="marketing-builder-blocks"></div>
+              </div>
+
+              <div class="marketing-builder__column">
+                <h4>Настройки блока</h4>
+                <div id="marketing-builder-block-empty" class="status status--muted">Выберите блок для редактирования.</div>
+                <form id="marketing-builder-block-form" class="marketing-builder-form" hidden>
+                  <label>
+                    Тип блока
+                    <input id="marketing-builder-field-type" type="text" readonly />
+                  </label>
+                  <label>
+                    Выравнивание
+                    <select id="marketing-builder-field-align">
+                      <option value="left">Слева</option>
+                      <option value="center">По центру</option>
+                      <option value="right">Справа</option>
+                    </select>
+                  </label>
+                  <label>
+                    Цвет текста
+                    <input id="marketing-builder-field-text-color" type="text" placeholder="#111827" />
+                  </label>
+                  <label>
+                    Фон блока
+                    <input id="marketing-builder-field-bg-color" type="text" placeholder="transparent или #ffffff" />
+                  </label>
+                  <label>
+                    Размер шрифта
+                    <input id="marketing-builder-field-font-size" type="number" min="10" max="72" />
+                  </label>
+                  <label>
+                    Отступ сверху
+                    <input id="marketing-builder-field-padding-top" type="number" min="0" max="120" />
+                  </label>
+                  <label>
+                    Отступ снизу
+                    <input id="marketing-builder-field-padding-bottom" type="number" min="0" max="120" />
+                  </label>
+
+                  <label id="marketing-builder-group-text">
+                    Текст блока
+                    <textarea id="marketing-builder-field-text" rows="4" placeholder="Текст, можно с {{content}}"></textarea>
+                  </label>
+
+                  <label id="marketing-builder-group-html" hidden>
+                    HTML код блока
+                    <textarea id="marketing-builder-field-html" rows="6" placeholder="<table>...</table>"></textarea>
+                  </label>
+
+                  <label id="marketing-builder-group-image-url" hidden>
+                    URL картинки
+                    <input id="marketing-builder-field-image-url" type="text" placeholder="https://..." />
+                  </label>
+                  <label id="marketing-builder-group-image-alt" hidden>
+                    Alt текст
+                    <input id="marketing-builder-field-image-alt" type="text" placeholder="Описание изображения" />
+                  </label>
+                  <label id="marketing-builder-group-image-width" hidden>
+                    Ширина картинки (px)
+                    <input id="marketing-builder-field-image-width" type="number" min="40" max="1000" />
+                  </label>
+
+                  <label id="marketing-builder-group-button-label" hidden>
+                    Текст кнопки
+                    <input id="marketing-builder-field-button-label" type="text" placeholder="Открыть" />
+                  </label>
+                  <label id="marketing-builder-group-button-url" hidden>
+                    URL кнопки
+                    <input id="marketing-builder-field-button-url" type="text" placeholder="https://..." />
+                  </label>
+                  <label id="marketing-builder-group-button-bg" hidden>
+                    Цвет кнопки
+                    <input id="marketing-builder-field-button-bg" type="text" placeholder="#2563eb" />
+                  </label>
+                  <label id="marketing-builder-group-button-color" hidden>
+                    Цвет текста кнопки
+                    <input id="marketing-builder-field-button-color" type="text" placeholder="#ffffff" />
+                  </label>
+
+                  <label id="marketing-builder-group-divider-color" hidden>
+                    Цвет линии
+                    <input id="marketing-builder-field-divider-color" type="text" placeholder="#d1d5db" />
+                  </label>
+                  <label id="marketing-builder-group-divider-width" hidden>
+                    Толщина линии
+                    <input id="marketing-builder-field-divider-width" type="number" min="1" max="12" />
+                  </label>
+
+                  <label id="marketing-builder-group-spacer-height" hidden>
+                    Высота отступа
+                    <input id="marketing-builder-field-spacer-height" type="number" min="4" max="200" />
+                  </label>
+                </form>
+              </div>
+
+              <div class="marketing-builder__column">
+                <h4>Тема письма</h4>
+                <form id="marketing-builder-theme-form" class="marketing-builder-form">
+                  <label>
+                    Фон письма
+                    <input id="marketing-builder-canvas-color" type="text" placeholder="#e9edf5" />
+                  </label>
+                  <label>
+                    Фон контейнера
+                    <input id="marketing-builder-container-color" type="text" placeholder="#ffffff" />
+                  </label>
+                  <label>
+                    Ширина контейнера (px)
+                    <input id="marketing-builder-container-width" type="number" min="320" max="1000" />
+                  </label>
+                  <label>
+                    Шрифт
+                    <input id="marketing-builder-font-family" type="text" placeholder="Arial, 'Helvetica Neue', sans-serif" />
+                  </label>
+                </form>
+              </div>
+            </div>
+
+            <div class="marketing-preview">
+              <h4>Предпросмотр письма</h4>
+              <iframe id="marketing-builder-preview" title="Предпросмотр шаблона email" sandbox=""></iframe>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-subsection">
+          <h3 class="panel-subsection__title">Сохранённые шаблоны</h3>
+          <div id="marketing-templates-list" class="marketing-template-list"></div>
+        </div>
+
+        <div class="panel-subsection">
+          <h3 class="panel-subsection__title">Отправка рассылки</h3>
+          <form id="marketing-send-form" class="grid-form grid-form--marketing-send">
+            <label>
+              Шаблон
+              <select id="marketing-send-template-id">
+                <option value="">Custom (без шаблона)</option>
+              </select>
+            </label>
+            <label>
+              Контент
+              <input id="marketing-send-content" type="text" placeholder="Контент для {{content}}" />
+            </label>
+            <label class="marketing-send-checkbox">
+              <span>Одноразово из конструктора (без сохранения шаблона)</span>
+              <input id="marketing-send-use-builder" type="checkbox" />
+            </label>
+            <label>
+              Переменные (JSON, опционально)
+              <textarea id="marketing-send-variables" rows="3" placeholder='{"project_name":"FlexiKanban"}'></textarea>
+            </label>
+            <label>
+              Custom subject
+              <input id="marketing-send-subject" type="text" placeholder="Кастомная тема (если без шаблона)" />
+            </label>
+            <label>
+              Custom body
+              <textarea id="marketing-send-body" rows="4" placeholder="Кастомное тело (если без шаблона)"></textarea>
+            </label>
+            <div class="grid-form-actions">
+              <button id="marketing-send-submit" type="submit">Отправить рассылку</button>
+              <button id="marketing-load-subscribers" type="button" class="secondary">Подписчики</button>
+              <button id="marketing-load-campaigns" type="button" class="secondary">История</button>
+            </div>
+          </form>
+          <p id="marketing-send-mode-hint" class="hint">
+            При включенном режиме «Одноразово из конструктора» отправка пойдёт по текущему визуальному макету без сохранения в список шаблонов.
+          </p>
+        </div>
+
+        <div id="marketing-status" class="status status--muted">Ожидание действия.</div>
+        <div class="panel-outputs panel-outputs--marketing">
+          <pre id="marketing-subscribers-output" class="log-output log-output--compact"></pre>
+          <pre id="marketing-campaigns-output" class="log-output log-output--wide"></pre>
+        </div>
+      </section>
+
+      {% if moderation_enabled %}
+      <section id="moderation-panel" class="panel panel--moderation" data-blur="on">
+        <h2>Модерация контента</h2>
+        <p class="hint">
+          Управление словарём moderation-service и просмотр модерируемых полей.
+          EOD-перепроверка для ранее промодерированных полей: {{ '%02d'|format(moderation_eod_hour) }}:{{ '%02d'|format(moderation_eod_minute) }}.
+        </p>
+        {% if not moderation_admin_configured %}
+        <div class="status status--warning">Не настроен admin key для moderation-service (`MODERATION_ADMIN_API_KEY` или `ADMIN_API_KEY`).</div>
+        {% endif %}
+
+        <div class="panel-subsection">
+          <h3 class="panel-subsection__title">Словарь терминов</h3>
+          <form id="moderation-term-form" class="grid-form grid-form--moderation-term">
+            <label>
+              Термин
+              <input id="moderation-term-input" type="text" placeholder="Введите термин" required />
+            </label>
+            <label>
+              Severity
+              <select id="moderation-term-severity">
+                <option value="hard">hard</option>
+                <option value="soft">soft</option>
+              </select>
+            </label>
+            <div class="grid-form-actions">
+              <button id="moderation-term-submit" type="submit">Сохранить термин</button>
+              <button id="moderation-terms-refresh" type="button" class="secondary">Обновить список</button>
+              <button id="moderation-toggle-blur" type="button" class="secondary">Показать текст</button>
+            </div>
+          </form>
+          <div id="moderation-status" class="status status--muted">Загрузка...</div>
+          <div class="db-table-wrapper moderation-table-wrapper">
+            <table id="moderation-terms-table" class="db-table moderation-table">
+              <thead>
+                <tr>
+                  <th>Term</th>
+                  <th>Normalized</th>
+                  <th>Severity</th>
+                  <th>Source</th>
+                  <th>Действия</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <div id="moderation-terms-empty" class="status status--muted" hidden>Словарь терминов пуст.</div>
+          </div>
+        </div>
+
+        <div class="panel-subsection">
+          <h3 class="panel-subsection__title">Модерируемые поля</h3>
+          <div class="grid-form-actions moderation-state-actions">
+            <button id="moderation-states-refresh" type="button" class="secondary">Обновить поля</button>
+          </div>
+          <div class="db-table-wrapper moderation-table-wrapper">
+            <table id="moderation-states-table" class="db-table moderation-table moderation-table--states">
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th>Entity</th>
+                  <th>Field</th>
+                  <th>Original</th>
+                  <th>Moderated</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <div id="moderation-states-empty" class="status status--muted" hidden>Модерируемые поля не найдены.</div>
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+      {% if notification_grid_enabled %}
+      <section class="panel panel--grid">
+        <h2>Сетка уведомлений</h2>
+        <p class="hint">Слоты времени используются для выбора уведомлений на фронте и для доставки писем.</p>
+
+        <div class="panel-subsection">
+          <h3 class="panel-subsection__title">Слот времени</h3>
+          <form id="notification-grid-form" class="grid-form grid-form--notification-slot">
+            <input id="notification-grid-slot-id" type="hidden" />
+            <label>
+              Час
+              <input id="notification-grid-hour" type="number" min="0" max="23" value="9" required />
+            </label>
+            <label>
+              Минута
+              <input id="notification-grid-minute" type="number" min="0" max="59" value="0" required />
+            </label>
+            <label>
+              Название
+              <input id="notification-grid-label" type="text" maxlength="100" placeholder="09:00" required />
+            </label>
+            <div class="grid-form-actions">
+              <button id="notification-grid-submit" type="submit">Сохранить слот</button>
+              <button id="notification-grid-cancel" type="button" class="secondary" hidden>Отмена</button>
+              <button id="notification-grid-refresh" type="button" class="secondary">Обновить</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="notification-grid-status" class="status status--muted">Загрузка слотов...</div>
+        <div class="db-table-wrapper">
+          <table id="notification-grid-table" class="db-table">
+            <thead>
+              <tr>
+                <th>Время</th>
+                <th>Название</th>
+                <th>Слот ID</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div id="notification-grid-empty" class="status status--muted" hidden>Слоты не настроены.</div>
+        </div>
+      </section>
+      {% endif %}
+
+      {% if adminer_available %}
+      <section class="panel panel--adminer" data-requires-token="{{ 'true' if adminer_requires_token else 'false' }}">
+        <h2>Adminer</h2>
+        <p class="hint">PostgreSQL открывается через Adminer, для moderation/chat добавлены внешние UI (mongo-express и cassandra-web) в этом же списке подключений.</p>
+
+        <div id="adminer-locked" class="status status--warning"{% if not adminer_requires_token %} hidden{% endif %}>
+          <p>Для доступа в Adminer введите токен.</p>
+          <div class="adminer-lock-form">
+            <input type="password" id="adminer-token" placeholder="Токен Adminer" autocomplete="off" />
+            <button id="adminer-unlock" type="button" class="primary">Разблокировать</button>
+          </div>
+        </div>
+
+        <div id="adminer-unlocked" class="status status--message"{% if not adminer_requires_token %}{% else %} hidden{% endif %}>
+          <div class="adminer-unlocked-header">
+            <span>Adminer доступен.</span>
+            <button id="adminer-lock" type="button" class="secondary">Заблокировать</button>
+          </div>
+        </div>
+
+        <div id="adminer-connections" class="adminer-connections"{% if not adminer_requires_token %}{% else %} hidden{% endif %}>
+          <h3>Подключения</h3>
+          <div id="adminer-connections-list" class="adminer-connection-list"></div>
+        </div>
+
+        <div id="adminer-status" class="status status--muted">{% if not adminer_requires_token %}Adminer разблокирован{% endif %}</div>
+
+        <div id="adminer-grid" class="adminer-grid" hidden></div>
+      </section>
+      {% endif %}
+
+      {% if grafana_url %}
+      <section class="panel panel--grafana">
+        <h2>Grafana</h2>
+        <p class="hint">Метрики и логи через Grafana/Loki. Встроенный просмотр ниже.</p>
+        <div class="grafana-actions">
+          <a href="{{ grafana_url }}" target="_blank" rel="noopener">Открыть Grafana</a>
+          {% if grafana_explore_url %}
+          <a href="{{ grafana_explore_url }}" target="_blank" rel="noopener">Explore</a>
+          {% endif %}
+        </div>
+        {% if grafana_embed_url %}
+        <iframe class="grafana-frame" src="{{ grafana_embed_url }}" loading="lazy"></iframe>
+        {% else %}
+        <div class="swagger-card__placeholder">Grafana URL не настроен.</div>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      {% if keys_section_enabled %}
+      <section class="panel panel--keys">
+        <h2>API Keys</h2>
+        <p class="hint">Ключи лежат в закрытой БД PostgreSQL (доступ только у сервиса api-generator). JSON-редактор ниже сохраняет данные напрямую в базу.</p>
+
+        <div id="keys-locked-banner" class="status status--warning" hidden>
+          <p>Для просмотра и редактирования ключей введите дополнительный токен.</p>
+          <div class="keys-lock-form">
+            <input type="password" id="keys-unlock-token" placeholder="Токен просмотра" autocomplete="off" />
+            <button id="keys-unlock-button" class="primary" type="button">Разблокировать</button>
+          </div>
+        </div>
+
+        <div id="keys-unlocked-banner" class="status status--message" hidden>
+          <span>Ключи разблокированы.</span>
+          <button id="keys-lock-button" class="secondary" type="button">Заблокировать</button>
+        </div>
+
+        <div class="keys-toolbar">
+          <div class="keys-filters">
+            <label>
+              Провайдер
+              <select id="keys-provider-filter">
+                <option value="all">Все провайдеры</option>
+              </select>
+            </label>
+            <label>
+              Статус
+              <select id="keys-status-filter">
+                <option value="all">Все статусы</option>
+                <option value="active">Активные</option>
+                <option value="disabled">Выключенные</option>
+                <option value="missing">Нет в пуле</option>
+                <option value="unknown">Неизвестно</option>
+              </select>
+            </label>
+            <label>
+              Поиск
+              <input type="search" id="keys-search" placeholder="Фильтр по ключу" />
+            </label>
+          </div>
+          <div class="keys-toolbar-actions">
+            <button id="refresh-keys" type="button">Обновить</button>
+            <button id="toggle-json-editor" class="secondary" type="button">Редактировать JSON</button>
+          </div>
+        </div>
+
+        <div class="keys-table-wrapper">
+          <table id="keys-table" class="keys-table">
+            <thead>
+              <tr>
+                <th data-sort="provider">Провайдер</th>
+                <th data-sort="value">Ключ</th>
+                <th data-sort="status">Статус</th>
+                <th data-sort="calls">Вызовы</th>
+                <th data-sort="failures">Ошибки</th>
+                <th class="keys-actions-header">Действия</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div id="keys-empty" class="status status--muted" hidden>Нет ключей для отображения.</div>
+        </div>
+
+        <div id="keys-summary" class="status status--muted"></div>
+        <div id="keys-status" class="status status--message"></div>
+
+        <div id="keys-json-editor" class="keys-json" hidden>
+          <h3>JSON представление (сохраняется в БД)</h3>
+          <textarea id="keys-editor" rows="12" spellcheck="false">{}</textarea>
+          <div class="actions">
+            <button id="save-keys" class="primary" type="button">Сохранить</button>
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="panel panel--swagger">
+        <h2>Swagger UI</h2>
+        <div class="swagger-tabs">
+          <nav class="swagger-tabs__nav" id="swagger-tabs-nav">
+            {% for source in swagger_sources %}
+            {% set embed_url = url_for('admin.swagger_embed', slug=source.slug) if source.spec_url else None %}
+            {% set open_url = url_for('admin.swagger_embed', slug=source.slug, _external=True) if embed_url else source.ui_url %}
+            <button class="swagger-tab{% if loop.first %} swagger-tab--active{% endif %}"
+                    data-embed="{{ embed_url or '' }}"
+                    data-open="{{ open_url or '' }}"
+                    data-label="{{ source.label }}"
+                    type="button">
+              {{ source.label }}
+            </button>
+            {% endfor %}
+          </nav>
+
+          <div class="swagger-tabs__toolbar">
+            <span id="swagger-active-label" class="swagger-tabs__label"></span>
+            <div class="swagger-tabs__actions">
+              <a id="swagger-open-tab" href="#" target="_blank" rel="noopener" class="swagger-link" hidden>
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3H3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-3M9 2h5v5M14 2 8 8"/>
+                </svg>
+                Открыть
+              </a>
+              <button id="swagger-fullscreen-btn" type="button" class="swagger-expand secondary" data-src="" data-label="" hidden>
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                  <path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/>
+                </svg>
+                На весь экран
+              </button>
+            </div>
+          </div>
+
+          <div class="swagger-tabs__content">
+            <iframe id="swagger-active-frame" src="about:blank" loading="lazy"></iframe>
+            <div id="swagger-tabs-placeholder" class="swagger-tabs__placeholder" hidden>
+              Встроенный просмотр недоступен для этого сервиса.
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <div id="swagger-overlay" class="swagger-overlay" hidden>
+      <div class="swagger-overlay__backdrop" data-overlay-close></div>
+      <div class="swagger-overlay__dialog" role="dialog" aria-modal="true" aria-labelledby="swagger-overlay-title">
+        <header class="swagger-overlay__header">
+          <h3 id="swagger-overlay-title"></h3>
+          <button type="button" id="swagger-overlay-close" aria-label="Закрыть">×</button>
+        </header>
+        <iframe id="swagger-overlay-frame" loading="lazy"></iframe>
+      </div>
+    </div>
+
+    {% if keys_section_enabled %}
+    <div id="key-detail-overlay" class="swagger-overlay" hidden>
+      <div class="swagger-overlay__backdrop" data-overlay-close></div>
+      <div class="swagger-overlay__dialog" role="dialog" aria-modal="true" aria-labelledby="key-detail-overlay-title">
+        <header class="swagger-overlay__header">
+          <h3 id="key-detail-overlay-title">Детали ключа</h3>
+          <button type="button" id="key-detail-overlay-close" aria-label="Закрыть">×</button>
+        </header>
+        <div class="key-detail-content">
+          <dl>
+            <div>
+              <dt>Провайдер</dt>
+              <dd id="key-detail-provider">—</dd>
+            </div>
+            <div>
+              <dt>Ключ</dt>
+              <dd id="key-detail-value">—</dd>
+            </div>
+            <div>
+              <dt>Статус</dt>
+              <dd id="key-detail-status">—</dd>
+            </div>
+            <div>
+              <dt>Ошибки</dt>
+              <dd id="key-detail-failures">—</dd>
+            </div>
+            <div>
+              <dt>Вызовы</dt>
+              <dd id="key-detail-calls">—</dd>
+            </div>
+            <div>
+              <dt>Создан</dt>
+              <dd id="key-detail-created">—</dd>
+            </div>
+            <div>
+              <dt>Обновлён</dt>
+              <dd id="key-detail-updated">—</dd>
+            </div>
+            <div>
+              <dt>Источник</dt>
+              <dd id="key-detail-origin">—</dd>
+            </div>
+          </dl>
+          <div class="key-detail-footer" id="key-detail-revision"></div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ==========================
+     DOCS HUB (MODAL)
+    =========================== -->
+    <div id="docs-overlay" class="docs-overlay" hidden>
+      <div class="docs-overlay__dialog">
+
+        <!-- HEADER -->
+        <header class="docs-overlay__header">
+          <button id="docs-sidebar-toggle" class="docs-hamburger active">
+            <span></span><span></span><span></span>
+          </button>
+
+          <h3>Документация</h3>
+
+          <div class="docs-controls">
+            <button id="docs-open-page" class="secondary">Открыть /docs</button>
+            <button id="docs-close" aria-label="Закрыть">×</button>
+          </div>
+        </header>
+
+        <!-- BODY -->
+        <div class="docs-body">
+          <aside id="docs-sidebar" class="docs-sidebar">
+            <div class="docs-search">
+              <input id="docs-search-input" type="search" placeholder="Поиск по файлам...">
+              <div class="docs-search-actions">
+                <button id="docs-global-search-button" class="secondary docs-search-global-btn" type="button">
+                  Глобальный поиск
+                </button>
+              </div>
+            </div>
+
+            <div class="docs-toc-wrapper">
+              <button id="docs-toc-toggle" class="docs-toc-toggle">▶ Оглавление</button>
+              <ul id="docs-toc" class="docs-toc" hidden></ul>
+            </div>
+
+            <ul id="docs-list"></ul>
+          </aside>
+
+          <main id="docs-view" class="docs-view">
+            <p class="docs-placeholder">Выберите документ слева...</p>
+          </main>
+        </div>
+      </div>
+    </div>
+
+    <script src="{{ url_for('admin.static', filename='js/docs/search/suggest.js') }}"></script>
+    <script src="{{ url_for('admin.static', filename='js/docs/business/docs_hub_business.js') }}"></script>
+    <script type="module" src="{{ url_for('admin.static', filename='js/dashboard/main.js') }}"></script>
+  </body>
+</html>

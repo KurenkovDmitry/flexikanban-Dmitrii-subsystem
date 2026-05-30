@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Диаграммы {{ diagrams.title }}</title>
+    <link rel="stylesheet" href="{{ url_for('admin.static', filename='css/admin.css') }}" />
+  </head>
+  <body class="page" data-theme="{{ embed_theme }}">
+    <header class="header">
+      <div class="header__inner">
+        <h1>Диаграммы {{ diagrams.title }}</h1>
+        <nav>
+          <a class="secondary" href="{{ url_for('admin.dashboard') }}">Панель</a>
+          <a class="secondary" href="{{ url_for('admin.docs_page') }}">Docs Hub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="diagrams-page">
+      <aside class="diagrams-nav">
+        <div class="diagrams-nav__meta">
+          <strong>{{ diagrams.path or 'docs/diagrams' }}</strong>
+          <span>{{ diagrams["items"] | length }} файлов</span>
+        </div>
+        {% if diagrams["items"] %}
+          <nav class="diagrams-nav__list" aria-label="Список диаграмм">
+            {% for item in diagrams["items"] %}
+              <a href="#{{ item.anchor }}">
+                <span>{{ item.title }}</span>
+                <small>{{ item.relative_path }}</small>
+              </a>
+            {% endfor %}
+          </nav>
+        {% endif %}
+      </aside>
+
+      <section class="diagrams-main">
+        {% if diagrams["items"] %}
+          {% for item in diagrams["items"] %}
+            <article class="diagram-card" id="{{ item.anchor }}">
+              <header class="diagram-card__header">
+                <div>
+                  <h2>{{ item.title }}</h2>
+                  <p>{{ item.path }}</p>
+                </div>
+                <div class="diagram-card__actions">
+                  <a class="secondary" href="{{ item.asset_url }}" target="_blank" rel="noreferrer">
+                    {% if item.kind == 'puml' %}PUML{% else %}Файл{% endif %}
+                  </a>
+                  {% if item.kind == 'puml' and item.render_url %}
+                    <a class="secondary" href="{{ item.render_url }}" target="_blank" rel="noreferrer">SVG</a>
+                  {% endif %}
+                </div>
+              </header>
+
+              {% if item.kind == 'puml' %}
+                <div class="diagram-render">
+                  {% if item.render_url %}
+                    <img
+                      src="{{ item.render_url }}"
+                      alt="{{ item.title }}"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      onerror="this.closest('.diagram-render').classList.add('diagram-render--error')"
+                    />
+                    <div class="diagram-render__error">
+                      SVG-рендер PlantUML недоступен. Проверьте исходник PUML ниже или откройте SVG отдельно.
+                    </div>
+                  {% else %}
+                    <div class="diagram-render__error diagram-render__error--visible">
+                      PUML-файл пустой или не удалось прочитать исходник.
+                    </div>
+                  {% endif %}
+                </div>
+                <details class="diagram-source">
+                  <summary>Исходник PUML</summary>
+                  <pre><code>{{ item.source }}</code></pre>
+                </details>
+              {% else %}
+                <div class="diagram-render diagram-render--image">
+                  <img src="{{ item.asset_url }}" alt="{{ item.title }}" loading="lazy" />
+                </div>
+              {% endif %}
+            </article>
+          {% endfor %}
+        {% else %}
+          <section class="diagram-card">
+            <h2>Диаграммы не найдены</h2>
+            <p>В этом каталоге нет `.puml` или поддерживаемых изображений.</p>
+          </section>
+        {% endif %}
+      </section>
+    </main>
+  </body>
+</html>

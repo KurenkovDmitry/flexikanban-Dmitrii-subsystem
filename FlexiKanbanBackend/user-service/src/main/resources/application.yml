@@ -1,0 +1,200 @@
+spring:
+  datasource:
+    url: ${USER_SERVICE_DB_URL:jdbc:postgresql://host.docker.internal:5432/FlexiKanbanUsers}
+    username: ${USER_SERVICE_DB_USERNAME:postgres}
+    password: ${USER_SERVICE_DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    defer-datasource-initialization: true
+  sql:
+    init:
+      mode: always
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: your-google-client-id
+            client-secret: your-google-client-secret
+  application:
+    name: user-service
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:}
+  autoconfigure:
+    exclude:
+      - net.devh.boot.grpc.server.autoconfigure.GrpcServerSecurityAutoConfiguration
+  kafka:
+    bootstrap-servers: ${KAFKA_SYNC_BOOTSTRAP_SERVERS:${KAFKA_BOOTSTRAP_SERVERS:kafka-sync:9092}}
+    consumer:
+      group-id: ${KAFKA_USER_SYNC_CONSUMER_GROUP_ID:user-service}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      isolation-level: read_committed
+      max-poll-records: ${KAFKA_USER_SYNC_MAX_POLL_RECORDS:10}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      acks: all
+      retries: ${KAFKA_USER_SYNC_PRODUCER_RETRIES:100}
+      transaction-id-prefix: ${KAFKA_USER_SYNC_TX_PREFIX:user-sync-tx-}
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        delivery.timeout.ms: ${KAFKA_USER_SYNC_DELIVERY_TIMEOUT_MS:120000}
+        request.timeout.ms: ${KAFKA_USER_SYNC_REQUEST_TIMEOUT_MS:30000}
+        retry.backoff.ms: ${KAFKA_USER_SYNC_RETRY_BACKOFF_MS:500}
+        linger.ms: ${KAFKA_USER_SYNC_LINGER_MS:5}
+        batch.size: ${KAFKA_USER_SYNC_BATCH_SIZE:32768}
+        compression.type: ${KAFKA_USER_SYNC_COMPRESSION:lz4}
+        max.request.size: ${KAFKA_USER_SYNC_MAX_REQUEST_SIZE:1048576}
+
+app:
+  cookies:
+    name: ${APP_COOKIES_NAME:refreshToken}
+    domain: ${APP_COOKIES_DOMAIN:}
+    secure: ${APP_COOKIES_SECURE:}
+    same-site: ${APP_COOKIES_SAME_SITE:Strict}
+    refresh-token-path: ${APP_REFRESH_COOKIE_PATH:/api/users}
+    refresh-token-max-age-ms: ${APP_REFRESH_COOKIE_MAX_AGE_MS:${JWT_REFRESH_TOKEN_EXPIRATION_MS:1209600000}}
+  kafka:
+    topics:
+      user-sync: ${KAFKA_USER_SYNC_TOPIC:user-sync-topic}
+      user-sync-response: ${KAFKA_USER_SYNC_ACK_TOPIC:user-sync-response-topic}
+    publisher:
+      send-timeout-ms: ${APP_KAFKA_PUBLISHER_SEND_TIMEOUT_MS:10000}
+  outbox:
+    processor:
+      batch-size: ${APP_OUTBOX_PROCESSOR_BATCH_SIZE:10}
+      fixed-delay-ms: ${APP_OUTBOX_PROCESSOR_FIXED_DELAY_MS:5000}
+  security:
+    cors:
+      allowed-origin-patterns: ${APP_SECURITY_CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:5173}
+      allowed-methods: ${APP_SECURITY_CORS_ALLOWED_METHODS:GET,POST,PUT,DELETE,OPTIONS}
+      allowed-headers: ${APP_SECURITY_CORS_ALLOWED_HEADERS:Content-Type,Authorization}
+      max-age-seconds: ${APP_SECURITY_CORS_MAX_AGE_SECONDS:3600}
+
+security:
+  sessions:
+    max-active-per-user: ${SECURITY_SESSIONS_MAX_ACTIVE_PER_USER:5}
+  password:
+    strength: ${SECURITY_PASSWORD_STRENGTH:12}
+    pepper:
+      current: ${SECURITY_PASSWORD_PEPPER_CURRENT:}
+      accepted: ${SECURITY_PASSWORD_PEPPER_ACCEPTED:}
+  auth-throttle:
+    cleanup-interval-ms: ${AUTH_THROTTLE_CLEANUP_INTERVAL_MS:1800000}
+    login-password:
+      free-attempts: ${AUTH_THROTTLE_LOGIN_FREE_ATTEMPTS:3}
+      step-attempts: ${AUTH_THROTTLE_LOGIN_STEP_ATTEMPTS:2}
+      base-block: ${AUTH_THROTTLE_LOGIN_BASE_BLOCK:30s}
+      max-block: ${AUTH_THROTTLE_LOGIN_MAX_BLOCK:1d}
+      reset-after: ${AUTH_THROTTLE_LOGIN_RESET_AFTER:12h}
+    password-spray:
+      free-attempts: ${AUTH_THROTTLE_PASSWORD_FREE_ATTEMPTS:5}
+      step-attempts: ${AUTH_THROTTLE_PASSWORD_STEP_ATTEMPTS:3}
+      base-block: ${AUTH_THROTTLE_PASSWORD_BASE_BLOCK:1m}
+      max-block: ${AUTH_THROTTLE_PASSWORD_MAX_BLOCK:20m}
+      reset-after: ${AUTH_THROTTLE_PASSWORD_RESET_AFTER:12h}
+    source-burst:
+      free-attempts: ${AUTH_THROTTLE_SOURCE_FREE_ATTEMPTS:12}
+      step-attempts: ${AUTH_THROTTLE_SOURCE_STEP_ATTEMPTS:5}
+      base-block: ${AUTH_THROTTLE_SOURCE_BASE_BLOCK:15s}
+      max-block: ${AUTH_THROTTLE_SOURCE_MAX_BLOCK:10m}
+      reset-after: ${AUTH_THROTTLE_SOURCE_RESET_AFTER:6h}
+
+server:
+  port: 8080
+  servlet:
+    session:
+      cookie:
+        same-site: strict
+
+jwt:
+  algorithm: RS256
+  issuer: ${JWT_ISSUER:http://user-service:8080}
+  audience: ${JWT_AUDIENCE:flexikanban-services}
+  key-id: ${JWT_KEY_ID:}
+  additional-key-ids: ${JWT_ADDITIONAL_KEY_IDS:}
+  access-token:
+    expiration-ms: 900000      # 15 минут
+  refresh-token:
+    expiration-ms: 1209600000  # 14 дней
+  keys:
+    private: classpath:keys/jwt-private.pem
+    public: classpath:keys/jwt-public.pem
+    additional-public: ${JWT_ADDITIONAL_PUBLIC_KEYS:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_WEB_EXPOSURE_INCLUDE:health,info,prometheus}
+    prometheus:
+      enabled: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+      tags:
+        application: ${spring.application.name}
+        instance: ${HOSTNAME}
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: ${HIBERNATE_SQL_LOG_LEVEL:WARN}
+    org.hibernate.type.descriptor.sql.BasicBinder: ${HIBERNATE_BINDER_LOG_LEVEL:WARN}
+    com.flexikanban: ${APP_LOG_LEVEL:INFO}
+  loki:
+    url: ${LOGGING_LOKI_URL:http://localhost:3100/loki/api/v1/push}
+
+springdoc:
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+  api-docs:
+    enabled: true
+  show-actuator: true
+  paths-to-match:
+    - /api/**
+    - /oauth2/**
+    - /.well-known/**
+
+grpc:
+  server:
+    port: ${GRPC_PORT:9093}
+    address: 0.0.0.0
+
+email.service:
+  host: ${EMAIL_SERVICE_HOST:localhost}
+  port: ${EMAIL_SERVICE_PORT:9091}
+  use-plaintext: ${EMAIL_SERVICE_USE_PLAINTEXT:true}
+  rpc-timeout-ms: ${EMAIL_SERVICE_RPC_TIMEOUT_MS:5000}
+
+user:
+  internal:
+    api:
+      token: ${USER_INTERNAL_API_TOKEN:}
+    admin-role:
+      token: ${USER_INTERNAL_ADMIN_ROLE_TOKEN:}
+    admin-panel-signing-secret: ${USER_ADMIN_PANEL_SIGNING_SECRET:${ADMIN_PANEL_REQUEST_SIGNING_SECRET:}}
+    impersonation:
+      max-ttl-seconds: ${USER_INTERNAL_IMPERSONATION_MAX_TTL_SECONDS:1800}
+      requested-by-max-length: ${USER_INTERNAL_IMPERSONATION_REQUESTED_BY_MAX_LENGTH:64}
+      allow-privileged-targets: ${USER_INTERNAL_IMPERSONATION_ALLOW_PRIVILEGED_TARGETS:false}
+      privileged-roles: ${USER_INTERNAL_IMPERSONATION_PRIVILEGED_ROLES:ADMIN}
+  confirm:
+    public-base-url: ${USER_CONFIRM_PUBLIC_BASE_URL:http://localhost:8080}
+    redirect-url: ${USER_CONFIRM_REDIRECT_URL:http://localhost:5173/}
+
+avatar:
+  storage:
+    location: ${AVATAR_STORAGE_LOCATION:uploads/avatars}
+    base-url: ${AVATAR_STORAGE_BASE_URL:/avatars}
+    max-file-size-bytes: ${AVATAR_MAX_FILE_SIZE:5242880}
+    max-width: ${AVATAR_MAX_WIDTH:4096}
+    max-height: ${AVATAR_MAX_HEIGHT:4096}
+    max-total-pixels: ${AVATAR_MAX_TOTAL_PIXELS:16777216}

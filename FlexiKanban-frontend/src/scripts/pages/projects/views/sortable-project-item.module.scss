@@ -1,0 +1,9 @@
+.gridItem {
+    display: flex;
+    height: 100%;
+}
+
+.dragging {
+    z-index: 999;
+    opacity: 0.5;
+}

@@ -1,0 +1,1080 @@
+name: Deploy Production
+
+on:
+  workflow_run:
+    workflows:
+      - CI Baseline
+    branches:
+      - main
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to deploy (only main is allowed)
+        required: false
+        default: main
+        type: string
+      deploy_mode:
+        description: "Deploy mode: auto from commit tag, full stack, or one backend service"
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - full
+          - backend-service
+      backend_service:
+        description: Backend service for deploy_mode=backend-service
+        required: false
+        default: notification-service
+        type: choice
+        options:
+          - admin-panel
+          - user-service
+          - project-service
+          - chat-service
+          - email-service
+          - email-sender
+          - notification-service
+          - moderation-service
+      backend_services:
+        description: Optional space/comma separated services for deploy_mode=backend-service
+        required: false
+        default: ""
+        type: string
+      rebuild_db:
+        description: Force DB volume rebuild for this deploy
+        required: false
+        default: false
+        type: boolean
+      backup_db:
+        description: Backup DB volumes before deploy
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  RELEASE_NAME: release_${{ github.run_number }}
+  RELEASES_DIR: /home/flexikanban/flexikanban-backend/releases
+  CURRENT_LINK: /home/flexikanban/flexikanban-backend/current
+  SHARED_DIR: /home/flexikanban/flexikanban-backend/shared
+  KEEP_RELEASES: "3"
+
+jobs:
+  security-gates:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    name: Security Gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: production
+    outputs:
+      deploy_ref: ${{ steps.resolve.outputs.deploy_ref }}
+      ref_name: ${{ steps.resolve.outputs.ref_name }}
+      deploy_mode: ${{ steps.resolve.outputs.deploy_mode }}
+      backend_service: ${{ steps.resolve.outputs.backend_service }}
+      backend_services: ${{ steps.resolve.outputs.backend_services }}
+      rebuild_db: ${{ steps.resolve.outputs.rebuild_db }}
+      backup_db: ${{ steps.resolve.outputs.backup_db }}
+
+    steps:
+      - name: Resolve deploy context
+        id: resolve
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_RUN_SHA: ${{ github.event.workflow_run.head_sha || '' }}
+          WORKFLOW_RUN_BRANCH: ${{ github.event.workflow_run.head_branch || '' }}
+          WORKFLOW_RUN_EVENT: ${{ github.event.workflow_run.event || '' }}
+          WORKFLOW_RUN_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name || '' }}
+          REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DISPATCH_REF: ${{ github.event.inputs.ref || 'main' }}
+          DISPATCH_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode || 'auto' }}
+          DISPATCH_BACKEND_SERVICE: ${{ github.event.inputs.backend_service || 'notification-service' }}
+          DISPATCH_BACKEND_SERVICES: ${{ github.event.inputs.backend_services || '' }}
+          DISPATCH_REBUILD_DB: ${{ github.event.inputs.rebuild_db || 'false' }}
+          DISPATCH_BACKUP_DB: ${{ github.event.inputs.backup_db || 'true' }}
+        run: |
+          set -eu
+
+          if [ "${EVENT_NAME}" = "workflow_run" ]; then
+            deploy_ref="${WORKFLOW_RUN_SHA}"
+            ref_name="${WORKFLOW_RUN_BRANCH}"
+            deploy_mode="auto"
+            backend_service=""
+            backend_services=""
+            rebuild_db="false"
+            backup_db="true"
+
+            if [ "${WORKFLOW_RUN_REPOSITORY}" != "${REPOSITORY}" ]; then
+              echo "Workflow run source repo mismatch: ${WORKFLOW_RUN_REPOSITORY}" >&2
+              exit 1
+            fi
+
+            if [ "${WORKFLOW_RUN_EVENT}" != "push" ]; then
+              echo "Auto-deploy is allowed only from push events, got ${WORKFLOW_RUN_EVENT}" >&2
+              exit 1
+            fi
+
+            if [ "${ref_name}" != "main" ]; then
+              echo "Auto-deploy is allowed only from main, got ${ref_name}" >&2
+              exit 1
+            fi
+          else
+            deploy_ref="${DISPATCH_REF:-main}"
+            ref_name="${DISPATCH_REF:-main}"
+            deploy_mode="${DISPATCH_DEPLOY_MODE:-auto}"
+            backend_service="${DISPATCH_BACKEND_SERVICE:-notification-service}"
+            backend_services="${DISPATCH_BACKEND_SERVICES:-}"
+            rebuild_db="${DISPATCH_REBUILD_DB:-false}"
+            backup_db="${DISPATCH_BACKUP_DB:-true}"
+
+            if [ "${ref_name}" != "main" ]; then
+              echo "Manual deploy is restricted to protected branch main" >&2
+              exit 1
+            fi
+          fi
+
+          normalize_backend_services() {
+            printf '%s' "$1" | tr ',\n\t' '   ' | tr -s ' ' | sed -E 's/^ //; s/ $//'
+          }
+
+          validate_backend_services() {
+            services="$(normalize_backend_services "$1")"
+            if [ -z "${services}" ]; then
+              echo "backend-service deploy requires at least one backend service" >&2
+              exit 1
+            fi
+
+            validated=""
+            for service in ${services}; do
+              case "${service}" in
+                admin-panel|user-service|project-service|chat-service|email-service|email-sender|notification-service|moderation-service)
+                  case " ${validated} " in
+                    *" ${service} "*)
+                      ;;
+                    *)
+                      validated="${validated} ${service}"
+                      ;;
+                  esac
+                  ;;
+                *)
+                  echo "Unsupported backend_service: ${service}" >&2
+                  exit 1
+                  ;;
+              esac
+            done
+
+            normalize_backend_services "${validated}"
+          }
+
+          if [ "${deploy_mode}" = "auto" ]; then
+            commit_message=""
+            if [ -n "${deploy_ref}" ]; then
+              commit_message="$(
+                curl -fsSL \
+                  -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+                  -H "Accept: application/vnd.github+json" \
+                  "${GITHUB_API_URL}/repos/${REPOSITORY}/commits/${deploy_ref}" 2>/dev/null \
+                | python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit", {}).get("message", ""))' 2>/dev/null \
+                || true
+              )"
+            fi
+
+            normalized_metadata="$(printf '%s\n%s\n' "${commit_message}" "${ref_name}" | tr '[:upper:]' '[:lower:]')"
+            backend_services="$(
+              NORMALIZED_METADATA="${normalized_metadata}" python3 - <<'PY'
+          import os
+          import re
+
+          allowed = [
+              "admin-panel",
+              "user-service",
+              "project-service",
+              "chat-service",
+              "email-service",
+              "email-sender",
+              "notification-service",
+              "moderation-service",
+          ]
+          metadata = os.environ["NORMALIZED_METADATA"]
+          if re.search(r"\[(?:deploy|backend-service):\s*(?:all-backend|backend|backend-services)\]", metadata):
+              print(" ".join(allowed))
+              raise SystemExit
+
+          pattern = re.compile(r"\[(?:deploy|backend-service):\s*(" + "|".join(map(re.escape, allowed)) + r")\]")
+          services = []
+          for service in pattern.findall(metadata):
+              if service not in services:
+                  services.append(service)
+          print(" ".join(services))
+          PY
+            )"
+            full_tag_regex="\\[deploy:[[:space:]]*full\\]"
+
+            if [ -n "${backend_services}" ]; then
+              deploy_mode="backend-service"
+              backend_service="${backend_services%% *}"
+              echo "Deploy tag resolved backend services: ${backend_services}"
+            elif [[ "${normalized_metadata}" =~ ${full_tag_regex} ]]; then
+              deploy_mode="full"
+              backend_service=""
+              backend_services=""
+              echo "Deploy tag resolved full release"
+            else
+              deploy_mode="full"
+              backend_service=""
+              backend_services=""
+              echo "No deploy tag found; using full release"
+            fi
+          fi
+
+          case "${deploy_mode}" in
+            full)
+              backend_service=""
+              backend_services=""
+              ;;
+            backend-service)
+              if [ -z "${backend_services}" ]; then
+                backend_services="${backend_service}"
+              fi
+              backend_services="$(validate_backend_services "${backend_services}")"
+              backend_service="${backend_services%% *}"
+              rebuild_db="false"
+              backup_db="false"
+              ;;
+            *)
+              echo "Unsupported deploy_mode: ${deploy_mode}" >&2
+              exit 1
+              ;;
+          esac
+
+          if [ -z "${deploy_ref}" ]; then
+            echo "Unable to resolve deploy ref" >&2
+            exit 1
+          fi
+
+          echo "deploy_ref=${deploy_ref}" >> "$GITHUB_OUTPUT"
+          echo "ref_name=${ref_name}" >> "$GITHUB_OUTPUT"
+          echo "deploy_mode=${deploy_mode}" >> "$GITHUB_OUTPUT"
+          echo "backend_service=${backend_service}" >> "$GITHUB_OUTPUT"
+          echo "backend_services=${backend_services}" >> "$GITHUB_OUTPUT"
+          echo "rebuild_db=${rebuild_db}" >> "$GITHUB_OUTPUT"
+          echo "backup_db=${backup_db}" >> "$GITHUB_OUTPUT"
+
+      - name: Enforce protected ref for manual runs
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        env:
+          REF_NAME: ${{ steps.resolve.outputs.ref_name }}
+          REF_PROTECTED: ${{ github.ref_protected }}
+        run: |
+          set -eu
+          if [ "${REF_PROTECTED}" != "true" ]; then
+            echo "Ref ${REF_NAME} is not protected. Deployment is blocked." >&2
+            exit 1
+          fi
+
+      - name: Validate deploy secrets
+        shell: bash
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SERVER_FINGERPRINT: ${{ secrets.SERVER_FINGERPRINT }}
+        run: |
+          set -eu
+          for secret_name in SERVER_HOST SERVER_USER SSH_KEY SERVER_FINGERPRINT; do
+            if [ -z "${!secret_name:-}" ]; then
+              echo "Required secret ${secret_name} is missing." >&2
+              exit 1
+            fi
+          done
+
+      - name: Preflight SSH fingerprint check
+        shell: bash
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_FINGERPRINT: ${{ secrets.SERVER_FINGERPRINT }}
+        run: |
+          set -eu
+
+          tmp_keys_file="$(mktemp)"
+          if ! ssh-keyscan -T 10 -p 22 -t rsa,ecdsa,ed25519 "${SERVER_HOST}" 2>/dev/null > "${tmp_keys_file}"; then
+            echo "Unable to fetch SSH host keys from ${SERVER_HOST}:22" >&2
+            rm -f "${tmp_keys_file}"
+            exit 1
+          fi
+
+          if [ ! -s "${tmp_keys_file}" ]; then
+            echo "No SSH host keys received from ${SERVER_HOST}:22" >&2
+            rm -f "${tmp_keys_file}"
+            exit 1
+          fi
+
+          mapfile -t key_descriptors < <(ssh-keygen -lf "${tmp_keys_file}" -E sha256)
+          mapfile -t scanned_fingerprints < <(printf '%s\n' "${key_descriptors[@]}" | awk '{print $2}' | sort -u)
+          rm -f "${tmp_keys_file}"
+
+          if [ "${#scanned_fingerprints[@]}" -eq 0 ]; then
+            echo "Unable to parse scanned SSH fingerprints for ${SERVER_HOST}" >&2
+            exit 1
+          fi
+
+          echo "Scanned SSH host key descriptors for ${SERVER_HOST}:"
+          printf '  - %s\n' "${key_descriptors[@]}"
+
+          if [ "${#scanned_fingerprints[@]}" -ne 1 ]; then
+            echo "Host ${SERVER_HOST} exposes ${#scanned_fingerprints[@]} SSH host fingerprints." >&2
+            echo "For deterministic and secure deploys, keep exactly one SSH host key type on the server (recommended: ed25519)." >&2
+            echo "Then update SERVER_FINGERPRINT to that exact SHA256 value." >&2
+            exit 1
+          fi
+
+          match=0
+          for fp in "${scanned_fingerprints[@]}"; do
+            if [ "${fp}" = "${SERVER_FINGERPRINT}" ]; then
+              match=1
+              break
+            fi
+          done
+
+          if [ "${match}" -ne 1 ]; then
+            echo "SERVER_FINGERPRINT does not match any scanned fingerprint for ${SERVER_HOST}:22" >&2
+            exit 1
+          fi
+
+  prepare-release:
+    name: Prepare Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs:
+      - security-gates
+    outputs:
+      rebuild_db: ${{ steps.resolve_rebuild.outputs.rebuild_db }}
+      reset_admin_panel_db: ${{ steps.resolve_rebuild.outputs.reset_admin_panel_db }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          ref: ${{ needs.security-gates.outputs.deploy_ref }}
+
+      - name: Detect deploy flags from commit metadata
+        id: resolve_rebuild
+        shell: bash
+        env:
+          REBUILD_DB_INPUT: ${{ needs.security-gates.outputs.rebuild_db }}
+          REF_NAME: ${{ needs.security-gates.outputs.ref_name }}
+        run: |
+          set -eu
+
+          rebuild_db="${REBUILD_DB_INPUT:-false}"
+          reset_admin_panel_db="false"
+          head_commit_message="$(git log -1 --pretty=%s || true)"
+          normalized="$(printf '%s %s\n' "${head_commit_message}" "${REF_NAME}" | tr '[:upper:]' '[:lower:]')"
+
+          if grep -q 'rebuild-db' <<< "${normalized}"; then
+            rebuild_db="true"
+            echo "Flag rebuild-db detected in commit metadata"
+          fi
+
+          if grep -q 'reset-admin-panel-db' <<< "${normalized}"; then
+            reset_admin_panel_db="true"
+            echo "Flag reset-admin-panel-db detected in commit metadata"
+          fi
+
+          echo "rebuild_db=${rebuild_db}" >> "$GITHUB_OUTPUT"
+          echo "reset_admin_panel_db=${reset_admin_panel_db}" >> "$GITHUB_OUTPUT"
+
+      - name: Ensure release directories exist
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          fingerprint: ${{ secrets.SERVER_FINGERPRINT }}
+          script: |
+            set -eu
+            mkdir -p "${{ env.RELEASES_DIR }}" "${{ env.SHARED_DIR }}"
+
+      - name: Pre-clean stale release containers
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          fingerprint: ${{ secrets.SERVER_FINGERPRINT }}
+          envs: RELEASE_NAME,RELEASES_DIR,CURRENT_LINK
+          script: |
+            set -eu
+
+            ACTIVE_PROJECT=""
+            if [ -L "${CURRENT_LINK}" ]; then
+              ACTIVE_RELEASE="$(readlink "${CURRENT_LINK}")"
+              ACTIVE_PROJECT="$(basename "${ACTIVE_RELEASE}")"
+              echo "Active project: ${ACTIVE_PROJECT}"
+            fi
+
+            STALE_PROJECTS="$(docker ps -a --format '{{.Label "com.docker.compose.project"}}' | grep -E '^(current|release_[0-9]+)$' | sort -u || true)"
+
+            for project in ${STALE_PROJECTS}; do
+              if [ -n "${ACTIVE_PROJECT}" ] && [ "${project}" = "${ACTIVE_PROJECT}" ]; then
+                continue
+              fi
+              if [ "${project}" = "${RELEASE_NAME}" ]; then
+                continue
+              fi
+
+              ids="$(docker ps -aq --filter "label=com.docker.compose.project=${project}")"
+              if [ -z "${ids}" ]; then
+                continue
+              fi
+
+              echo "Removing stale containers for compose project ${project}"
+              docker rm -f ${ids} || true
+            done
+
+      - name: Copy project to server
+        uses: appleboy/scp-action@8a92fcdb1eb4ffbf538b2fa286739760aac8a95b # v0.1.4
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          fingerprint: ${{ secrets.SERVER_FINGERPRINT }}
+          source: "."
+          target: "${{ env.RELEASES_DIR }}/${{ env.RELEASE_NAME }}"
+          overwrite: true
+          strip_components: 0
+          exclude: |
+            .git
+            .github
+            .idea
+            .env
+            node_modules
+            __pycache__
+
+  deploy-release:
+    name: Deploy Release
+    if: ${{ needs.security-gates.outputs.deploy_mode == 'full' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    needs:
+      - security-gates
+      - prepare-release
+    env:
+      REBUILD_DB: ${{ needs.prepare-release.outputs.rebuild_db }}
+      RESET_ADMIN_PANEL_DB: ${{ needs.prepare-release.outputs.reset_admin_panel_db }}
+      BACKUP_DB: ${{ needs.security-gates.outputs.backup_db }}
+
+    steps:
+      - name: Deploy and restart Docker stack
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          fingerprint: ${{ secrets.SERVER_FINGERPRINT }}
+          command_timeout: 20m
+          envs: RELEASE_NAME,RELEASES_DIR,CURRENT_LINK,SHARED_DIR,KEEP_RELEASES,REBUILD_DB,RESET_ADMIN_PANEL_DB,BACKUP_DB
+          script: |
+            set -eu
+
+            RELEASE_PATH="${RELEASES_DIR}/${RELEASE_NAME}"
+            if [ ! -d "${RELEASE_PATH}" ]; then
+              echo "Release directory ${RELEASE_PATH} is missing" >&2
+              exit 1
+            fi
+
+            if [ -f "${SHARED_DIR}/.env" ]; then
+              cp -f "${SHARED_DIR}/.env" "${RELEASE_PATH}/.env"
+              echo "Using shared .env"
+            elif [ ! -f "${RELEASE_PATH}/.env" ]; then
+              echo "No .env found in shared or release directory" >&2
+              exit 1
+            fi
+
+            # Optional offline images (.tar) shared between releases.
+            mkdir -p "${RELEASE_PATH}/shared/offline-images"
+            for tar_name in kafka_3.7.tar zookeeper_3.9.tar; do
+              if [ -f "${SHARED_DIR}/offline-images/${tar_name}" ]; then
+                cp -f "${SHARED_DIR}/offline-images/${tar_name}" "${RELEASE_PATH}/shared/offline-images/${tar_name}"
+                echo "Using shared offline image: ${tar_name}"
+              elif [ -f "${SHARED_DIR}/${tar_name}" ]; then
+                cp -f "${SHARED_DIR}/${tar_name}" "${RELEASE_PATH}/shared/offline-images/${tar_name}"
+                echo "Using shared offline image: ${tar_name}"
+              fi
+            done
+
+            cd "${RELEASE_PATH}"
+            chmod +x ./scripts/*.sh || true
+            bash ./scripts/ensure-network.sh monitoring-net
+
+            DB_VOLUME_NAMES="user-service-db-data project-service-db-data notification-service-db-data moderation-service-db-data admin-panel-db-data"
+            ADMIN_PANEL_DB_VOLUME_NAME="admin-panel-db-data"
+            LEGACY_DB_VOLUME_NAME="db-service-db-data"
+
+            backup_one_db_volume() {
+              volume_name="$1"
+              backup_dir="$2"
+
+              if ! docker volume inspect "${volume_name}" >/dev/null 2>&1; then
+                echo "Volume ${volume_name} not found, backup skipped"
+                return 0
+              fi
+
+              ts="$(date +%Y%m%d%H%M%S)"
+              backup_file="${volume_name}-${ts}.tar.gz"
+              echo "Creating DB backup ${backup_file}"
+              if ! docker run --rm \
+                -e BACKUP_FILE="${backup_file}" \
+                -v "${volume_name}":/from:ro \
+                -v "${backup_dir}":/to \
+                debian:bookworm-slim \
+                sh -c '
+                  set -eu
+                  cd /from
+                  tar_status=0
+                  tar \
+                    --ignore-failed-read \
+                    --warning=no-file-changed \
+                    --warning=no-file-removed \
+                    -czf "/to/${BACKUP_FILE}" . || tar_status=$?
+                  if [ "${tar_status}" -gt 1 ]; then
+                    exit "${tar_status}"
+                  fi
+                '; then
+                rm -f "${backup_dir}/${backup_file}"
+                echo "Failed to create DB backup ${backup_file}" >&2
+                return 1
+              fi
+
+              if [ ! -s "${backup_dir}/${backup_file}" ]; then
+                rm -f "${backup_dir}/${backup_file}"
+                echo "DB backup ${backup_file} was not created or is empty" >&2
+                return 1
+              fi
+
+              ls -1t "${backup_dir}"/"${volume_name}"-*.tar.gz 2>/dev/null | sed -n '4,$p' | xargs -r rm -f
+            }
+
+            backup_db_volume_if_needed() {
+              if [ "${BACKUP_DB:-true}" != "true" ]; then
+                echo "DB backup is disabled (BACKUP_DB=${BACKUP_DB:-false})"
+                return 0
+              fi
+
+              BACKUP_DIR="${SHARED_DIR}/db_backups"
+              mkdir -p "${BACKUP_DIR}"
+
+              for volume_name in ${DB_VOLUME_NAMES} ${LEGACY_DB_VOLUME_NAME}; do
+                backup_one_db_volume "${volume_name}" "${BACKUP_DIR}"
+              done
+            }
+
+            admin_panel_db_reset_done=0
+
+            reset_corrupted_admin_panel_db() {
+              if [ "${admin_panel_db_reset_done}" -eq 1 ]; then
+                return 1
+              fi
+
+              admin_panel_db_logs="$(docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml logs --tail 200 admin-panel-db 2>/dev/null || true)"
+              if ! printf '%s' "${admin_panel_db_logs}" | grep -Eq 'could not locate a valid checkpoint record|invalid resource manager ID in checkpoint record'; then
+                return 1
+              fi
+
+              if [ "${RESET_ADMIN_PANEL_DB:-false}" != "true" ]; then
+                echo "Detected corrupted ${ADMIN_PANEL_DB_VOLUME_NAME}, but auto-reset is disabled." >&2
+                echo "Add 'reset-admin-panel-db' to the commit message to allow resetting this state DB volume after backup." >&2
+                return 1
+              fi
+
+              echo "Detected corrupted ${ADMIN_PANEL_DB_VOLUME_NAME}; resetting admin-panel state DB volume after backup"
+              docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml rm -sf admin-panel admin-panel-db >/dev/null 2>&1 || true
+              volume_consumer_ids="$(docker ps -aq --filter "volume=${ADMIN_PANEL_DB_VOLUME_NAME}" || true)"
+              if [ -n "${volume_consumer_ids}" ]; then
+                echo "Removing containers attached to ${ADMIN_PANEL_DB_VOLUME_NAME}"
+                docker rm -f ${volume_consumer_ids} >/dev/null 2>&1 || true
+              fi
+              docker volume rm -f "${ADMIN_PANEL_DB_VOLUME_NAME}" >/dev/null 2>&1 || true
+              if docker volume inspect "${ADMIN_PANEL_DB_VOLUME_NAME}" >/dev/null 2>&1; then
+                echo "Failed to remove ${ADMIN_PANEL_DB_VOLUME_NAME}; it is still present after reset attempt." >&2
+                return 1
+              fi
+              admin_panel_db_reset_done=1
+              return 0
+            }
+
+            compose_down_project() {
+              project_name="$1"
+              compose_file="$2"
+
+              if [ -z "${project_name}" ]; then
+                return 0
+              fi
+
+              if ! docker ps -aq --filter "label=com.docker.compose.project=${project_name}" | grep -q .; then
+                return 0
+              fi
+
+              echo "Stopping compose project ${project_name}"
+              if [ -f "${compose_file}" ]; then
+                if ! docker compose -p "${project_name}" -f "${compose_file}" down --remove-orphans; then
+                  echo "docker compose down failed for ${project_name}, forcing container removal"
+                fi
+              else
+                echo "Compose file ${compose_file} not found, forcing container removal for ${project_name}"
+              fi
+
+              leftover_ids="$(docker ps -aq --filter "label=com.docker.compose.project=${project_name}" || true)"
+              if [ -n "${leftover_ids}" ]; then
+                echo "Removing leftover containers for compose project ${project_name}"
+                docker rm -f ${leftover_ids} || true
+              fi
+            }
+
+            free_host_port() {
+              port="$1"
+              ids="$(docker ps -q --filter "publish=${port}")"
+              if [ -z "${ids}" ]; then
+                return 0
+              fi
+
+              echo "Host port ${port} is busy, removing containers:"
+              docker ps --filter "publish=${port}" --format '  - {{.Names}} ({{.Ports}})'
+              docker rm -f ${ids} || true
+            }
+
+            if [ -L "${CURRENT_LINK}" ]; then
+              OLD_RELEASE="$(readlink "${CURRENT_LINK}")"
+              OLD_PROJECT="$(basename "${OLD_RELEASE}")"
+              echo "Current release is ${OLD_PROJECT}"
+            fi
+
+            # Cleanup leftovers from previous failed/manual runs (e.g. "current", old release_* projects).
+            STALE_PROJECTS="$(docker ps -a --format '{{.Label "com.docker.compose.project"}}' | grep -E '^(current|release_[0-9]+)$' | sort -u || true)"
+            for project in ${STALE_PROJECTS}; do
+              if [ "${project}" = "${RELEASE_NAME}" ] || [ "${project}" = "${OLD_PROJECT:-}" ]; then
+                continue
+              fi
+              compose_down_project "${project}" "${RELEASE_PATH}/docker-compose.yml"
+            done
+
+            # Remove stale release-specific admin networks left from old deployments.
+            # This prevents "all predefined address pools have been fully subnetted".
+            STALE_ADMIN_NETS="$(docker network ls --format '{{.Name}}' | grep -E '^release_[0-9]+_admin-panel-net$' || true)"
+            for net in ${STALE_ADMIN_NETS}; do
+              if [ "$(docker network inspect -f '{{len .Containers}}' "${net}" 2>/dev/null || echo 0)" = "0" ]; then
+                docker network rm "${net}" >/dev/null 2>&1 || true
+              fi
+            done
+
+            NETWORK_INTERNAL=true bash ./scripts/ensure-network.sh admin-panel-net
+
+            SUDO_CMD=""
+            if command -v sudo >/dev/null 2>&1; then
+              SUDO_CMD="sudo"
+            fi
+
+            run_as_root() {
+              if [ -n "${SUDO_CMD}" ]; then
+                sudo "$@"
+              else
+                "$@"
+              fi
+            }
+
+            apply_nginx_config() {
+              nginx_src="${CURRENT_LINK}/deploy/nginx/flexikanban.conf"
+              if [ ! -f "${nginx_src}" ]; then
+                echo "Nginx template not found: ${nginx_src}" >&2
+                return 1
+              fi
+
+              nginx_tmp="$(mktemp)"
+              cp -f "${nginx_src}" "${nginx_tmp}"
+
+              nginx_server_name="_"
+              if [ -f "${CURRENT_LINK}/.env" ]; then
+                nginx_from_env="$(grep -E '^NGINX_SERVER_NAME=' "${CURRENT_LINK}/.env" | tail -n1 | cut -d= -f2- || true)"
+                nginx_from_env="$(printf '%s' "${nginx_from_env}" | tr -d '\r')"
+                nginx_from_env="${nginx_from_env#\"}"
+                nginx_from_env="${nginx_from_env%\"}"
+                nginx_from_env="${nginx_from_env#\'}"
+                nginx_from_env="${nginx_from_env%\'}"
+                if [ -n "${nginx_from_env}" ]; then
+                  nginx_server_name="${nginx_from_env}"
+                fi
+              fi
+
+              nginx_server_name_escaped="$(printf '%s' "${nginx_server_name}" | sed 's/[\/&]/\\&/g')"
+              sed -i -E "s@^[[:space:]]*server_name[[:space:]].*;@    server_name ${nginx_server_name_escaped};@" "${nginx_tmp}"
+
+              run_as_root cp -f "${nginx_tmp}" /etc/nginx/sites-available/flexikanban.conf
+              run_as_root ln -sfn /etc/nginx/sites-available/flexikanban.conf /etc/nginx/sites-enabled/flexikanban.conf
+              run_as_root rm -f /etc/nginx/sites-enabled/default
+              run_as_root nginx -t
+              run_as_root systemctl enable nginx
+              run_as_root systemctl restart nginx
+              rm -f "${nginx_tmp}"
+            }
+
+            docker compose -p "${RELEASE_NAME}" --profile admin -f "${RELEASE_PATH}/docker-compose.yml" config -q
+            docker compose -p monitoring -f docker-compose-monitoring.yml config -q
+            bash "${RELEASE_PATH}/scripts/load-offline-images.sh" || true
+
+            if ! docker image inspect bitnami/kafka:3.7 >/dev/null 2>&1; then
+              echo "Required image bitnami/kafka:3.7 is missing. Upload kafka_3.7.tar to ${SHARED_DIR}/offline-images or update image tag." >&2
+              exit 1
+            fi
+            if ! docker image inspect bitnami/zookeeper:3.9 >/dev/null 2>&1; then
+              echo "Required image bitnami/zookeeper:3.9 is missing. Upload zookeeper_3.9.tar to ${SHARED_DIR}/offline-images or update image tag." >&2
+              exit 1
+            fi
+
+            pull_with_retry() {
+              image="$1"
+              attempts="${2:-4}"
+              delay_seconds="${3:-10}"
+              attempt=1
+              while [ "${attempt}" -le "${attempts}" ]; do
+                echo "Pulling ${image} (attempt ${attempt}/${attempts})"
+                if docker pull "${image}"; then
+                  return 0
+                fi
+                if [ "${attempt}" -ge "${attempts}" ]; then
+                  break
+                fi
+                sleep "${delay_seconds}"
+                attempt=$((attempt + 1))
+              done
+              return 1
+            }
+
+            ensure_hub_library_image() {
+              image="$1"
+              if docker image inspect "${image}" >/dev/null 2>&1; then
+                echo "Image ${image} already present"
+                return 0
+              fi
+
+              if pull_with_retry "${image}" 4 10; then
+                return 0
+              fi
+
+              mirror_image="mirror.gcr.io/library/${image}"
+              echo "Primary pull failed for ${image}, trying mirror ${mirror_image}"
+              if pull_with_retry "${mirror_image}" 3 10; then
+                docker tag "${mirror_image}" "${image}"
+                return 0
+              fi
+
+              return 1
+            }
+
+            if ! ensure_hub_library_image "golang:1.23-bookworm"; then
+              echo "Unable to pull golang:1.23-bookworm from Docker Hub and mirror." >&2
+              exit 1
+            fi
+            if ! ensure_hub_library_image "debian:bookworm-slim"; then
+              echo "Unable to pull debian:bookworm-slim from Docker Hub and mirror." >&2
+              exit 1
+            fi
+            if ! ensure_hub_library_image "redis:7-alpine"; then
+              echo "Unable to pull redis:7-alpine from Docker Hub and mirror." >&2
+              exit 1
+            fi
+
+            echo "Prebuilding release images before switching traffic"
+            docker compose -p "${RELEASE_NAME}" --profile admin -f "${RELEASE_PATH}/docker-compose.yml" build
+
+            if [ -n "${OLD_PROJECT:-}" ] && [ -n "${OLD_RELEASE:-}" ]; then
+              echo "Stopping old release ${OLD_PROJECT}"
+              compose_down_project "${OLD_PROJECT}" "${OLD_RELEASE}/docker-compose.yml"
+              backup_db_volume_if_needed
+            fi
+
+            if [ "${REBUILD_DB:-false}" = "true" ]; then
+              echo "rebuild-db flag detected, recreating service DB volumes"
+              for volume_name in ${DB_VOLUME_NAMES} ${LEGACY_DB_VOLUME_NAME}; do
+                docker volume rm -f "${volume_name}" >/dev/null 2>&1 || true
+              done
+            fi
+
+            # Free all fixed host ports used by this stack to avoid bind conflicts.
+            # Keep this list in sync with docker-compose host bindings.
+            for port in 2181 3001 9042 5451 5452 5453 5454 8080 8081 8082 8085 8086 8088 8090 8091 8092 9091 9092 9093 9094 9095 9096 9097 18093 18094 27054; do
+              free_host_port "${port}"
+            done
+
+            ln -sfn "${RELEASE_PATH}" "${CURRENT_LINK}"
+            cd "${CURRENT_LINK}"
+
+            apply_nginx_config
+
+            if ! docker compose -p monitoring -f docker-compose-monitoring.yml up -d --remove-orphans; then
+              echo "docker compose up failed for monitoring stack, collecting diagnostics..."
+              docker compose -p monitoring -f docker-compose-monitoring.yml ps || true
+              docker compose -p monitoring -f docker-compose-monitoring.yml ps --status exited || true
+              docker compose -p monitoring -f docker-compose-monitoring.yml logs --since 30m --tail 500 loki promtail grafana prometheus victoriametrics || true
+              exit 1
+            fi
+
+            export USER_SERVICE_PROFILES="prod,monitoring"
+            export EMAIL_SERVICE_PROFILES="prod,monitoring"
+            export EMAIL_SENDER_PROFILES="prod,monitoring"
+            export MONITORING_ROOT_LOG_LEVEL="${MONITORING_ROOT_LOG_LEVEL:-INFO}"
+            export MODERATION_SERVICE_REPLICAS="${MODERATION_SERVICE_REPLICAS:-3}"
+
+            compose_up_attempt=1
+            compose_up_max_attempts=3
+            compose_up_ok=0
+            while [ "${compose_up_attempt}" -le "${compose_up_max_attempts}" ]; do
+              echo "Starting compose stack (attempt ${compose_up_attempt}/${compose_up_max_attempts})"
+              if docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml up -d --no-build --remove-orphans --scale moderation-service="${MODERATION_SERVICE_REPLICAS}"; then
+                compose_up_ok=1
+                break
+              fi
+              if reset_corrupted_admin_panel_db; then
+                echo "Corrupted admin-panel-db volume reset complete"
+              fi
+              if [ "${compose_up_attempt}" -lt "${compose_up_max_attempts}" ]; then
+                sleep_seconds=$((compose_up_attempt * 15))
+                echo "Compose up failed, retrying in ${sleep_seconds}s..."
+                sleep "${sleep_seconds}"
+              fi
+              compose_up_attempt=$((compose_up_attempt + 1))
+            done
+
+            if [ "${compose_up_ok}" -eq 1 ]; then
+              echo "Waiting for admin-panel healthcheck..."
+              admin_panel_container_id="$(docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml ps -q admin-panel)"
+              admin_panel_wait_ok=0
+              if [ -n "${admin_panel_container_id}" ]; then
+                admin_panel_wait_attempt=1
+                admin_panel_wait_max_attempts=18
+                while [ "${admin_panel_wait_attempt}" -le "${admin_panel_wait_max_attempts}" ]; do
+                  admin_panel_health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' "${admin_panel_container_id}" 2>/dev/null || echo missing)"
+                  echo "admin-panel health status: ${admin_panel_health} (attempt ${admin_panel_wait_attempt}/${admin_panel_wait_max_attempts})"
+                  if [ "${admin_panel_health}" = "healthy" ]; then
+                    admin_panel_wait_ok=1
+                    break
+                  fi
+                  if [ "${admin_panel_health}" = "unhealthy" ]; then
+                    break
+                  fi
+                  sleep 5
+                  admin_panel_wait_attempt=$((admin_panel_wait_attempt + 1))
+                done
+              fi
+              if [ "${admin_panel_wait_ok}" -ne 1 ]; then
+                echo "admin-panel failed healthcheck validation after compose up"
+                compose_up_ok=0
+              fi
+            fi
+
+            if [ "${compose_up_ok}" -ne 1 ]; then
+              echo "docker compose up failed, collecting diagnostics..."
+              docker ps -a || true
+              docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml ps || true
+              docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml ps --status exited || true
+              docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml logs --since 30m --tail 500 cassandra chat-service user-service email-service email-sender project-service notification-service moderation-service user-service-db project-service-db notification-service-db moderation-service-db admin-panel-db kafka-moderation admin-panel || true
+              docker compose -p monitoring -f docker-compose-monitoring.yml ps || true
+              docker compose -p monitoring -f docker-compose-monitoring.yml ps --status exited || true
+              docker compose -p monitoring -f docker-compose-monitoring.yml logs --since 30m --tail 500 loki promtail grafana prometheus victoriametrics || true
+              echo "Cleaning up failed release ${RELEASE_NAME} before rollback..."
+              compose_down_project "${RELEASE_NAME}" "${RELEASE_PATH}/docker-compose.yml"
+              if [ -n "${OLD_PROJECT:-}" ] && [ -n "${OLD_RELEASE:-}" ] && [ -f "${OLD_RELEASE}/docker-compose.yml" ]; then
+                echo "Attempting rollback to ${OLD_PROJECT}..."
+                ln -sfn "${OLD_RELEASE}" "${CURRENT_LINK}"
+                cd "${CURRENT_LINK}"
+                apply_nginx_config || true
+                docker compose -p "${OLD_PROJECT}" --profile admin -f "${OLD_RELEASE}/docker-compose.yml" up -d --remove-orphans || true
+              fi
+              exit 1
+            fi
+
+            docker image prune -f || true
+
+            cd "${RELEASES_DIR}"
+            if ls -1d release_* >/dev/null 2>&1; then
+              OLD_RELEASES="$(ls -1dt release_* | tail -n +$((KEEP_RELEASES + 1)) || true)"
+              for rel in ${OLD_RELEASES}; do
+                [ -z "${rel}" ] && continue
+                if rm -rf "${rel}" 2>/dev/null; then
+                  echo "Removed old release ${rel}"
+                  continue
+                fi
+                if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
+                  if sudo rm -rf "${rel}" 2>/dev/null; then
+                    echo "Removed old release ${rel} with sudo"
+                    continue
+                  fi
+                fi
+                echo "Warning: failed to remove old release ${rel}; skipping"
+              done
+            fi
+
+  deploy-backend-service:
+    name: Deploy Backend Services
+    if: ${{ needs.security-gates.outputs.deploy_mode == 'backend-service' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs:
+      - security-gates
+      - prepare-release
+    env:
+      BACKEND_SERVICES: ${{ needs.security-gates.outputs.backend_services }}
+
+    steps:
+      - name: Rebuild and restart selected backend services
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          fingerprint: ${{ secrets.SERVER_FINGERPRINT }}
+          command_timeout: 20m
+          envs: RELEASE_NAME,RELEASES_DIR,CURRENT_LINK,SHARED_DIR,BACKEND_SERVICES
+          script: |
+            set -eu
+
+            if [ -z "${BACKEND_SERVICES:-}" ]; then
+              echo "BACKEND_SERVICES is empty" >&2
+              exit 1
+            fi
+
+            validated_services=""
+            for service in ${BACKEND_SERVICES}; do
+              case "${service}" in
+                admin-panel|user-service|project-service|chat-service|email-service|email-sender|notification-service|moderation-service)
+                  case " ${validated_services} " in
+                    *" ${service} "*)
+                      ;;
+                    *)
+                      validated_services="${validated_services} ${service}"
+                      ;;
+                  esac
+                  ;;
+                *)
+                  echo "Unsupported backend service: ${service}" >&2
+                  exit 1
+                  ;;
+              esac
+            done
+            BACKEND_SERVICES="$(printf '%s' "${validated_services}" | sed -E 's/^ //')"
+
+            RELEASE_PATH="${RELEASES_DIR}/${RELEASE_NAME}"
+            if [ ! -d "${RELEASE_PATH}" ]; then
+              echo "Release directory ${RELEASE_PATH} is missing" >&2
+              exit 1
+            fi
+
+            if [ -f "${SHARED_DIR}/.env" ]; then
+              cp -f "${SHARED_DIR}/.env" "${RELEASE_PATH}/.env"
+              echo "Using shared .env"
+            elif [ ! -f "${RELEASE_PATH}/.env" ]; then
+              echo "No .env found in shared or release directory" >&2
+              exit 1
+            fi
+
+            cd "${RELEASE_PATH}"
+            chmod +x ./scripts/*.sh || true
+            bash ./scripts/ensure-network.sh monitoring-net
+            NETWORK_INTERNAL=true bash ./scripts/ensure-network.sh admin-panel-net
+            docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml config -q
+            bash "${RELEASE_PATH}/scripts/load-offline-images.sh" || true
+
+            echo "Building backend service images in isolated release ${RELEASE_NAME}: ${BACKEND_SERVICES}"
+            docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml build ${BACKEND_SERVICES}
+
+            for service in ${BACKEND_SERVICES}; do
+              old_ids="$(docker ps -aq --filter "label=com.docker.compose.service=${service}" || true)"
+              if [ -n "${old_ids}" ]; then
+                echo "Removing existing ${service} container(s) only:"
+                docker ps -a --filter "label=com.docker.compose.service=${service}" --format '  - {{.Names}} ({{.Status}})'
+                docker rm -f ${old_ids}
+              fi
+            done
+
+            up_args="-d --no-deps --no-build --force-recreate"
+            case " ${BACKEND_SERVICES} " in
+              *" moderation-service "*)
+                export MODERATION_SERVICE_REPLICAS="${MODERATION_SERVICE_REPLICAS:-3}"
+                docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml up ${up_args} --scale moderation-service="${MODERATION_SERVICE_REPLICAS}" ${BACKEND_SERVICES}
+                ;;
+              *)
+                docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml up ${up_args} ${BACKEND_SERVICES}
+                ;;
+            esac
+
+            for service in ${BACKEND_SERVICES}; do
+              service_ids="$(docker compose -p "${RELEASE_NAME}" --profile admin -f docker-compose.yml ps -q "${service}")"
+              if [ -z "${service_ids}" ]; then
+                echo "${service} container was not created" >&2
+                exit 1
+              fi
+
+              echo "Waiting for ${service} container state..."
+              for container_id in ${service_ids}; do
+                wait_attempt=1
+                wait_max_attempts=24
+                wait_ok=0
+                while [ "${wait_attempt}" -le "${wait_max_attempts}" ]; do
+                  state="$(docker inspect --format '{{.State.Status}}' "${container_id}" 2>/dev/null || echo missing)"
+                  health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "${container_id}" 2>/dev/null || echo missing)"
+                  echo "${service} ${container_id}: state=${state}, health=${health} (attempt ${wait_attempt}/${wait_max_attempts})"
+                  if [ "${health}" = "healthy" ] || { [ "${health}" = "none" ] && [ "${state}" = "running" ]; }; then
+                    wait_ok=1
+                    break
+                  fi
+                  if [ "${state}" = "exited" ] || [ "${state}" = "dead" ] || [ "${health}" = "unhealthy" ]; then
+                    break
+                  fi
+                  sleep 5
+                  wait_attempt=$((wait_attempt + 1))
+                done
+
+                if [ "${wait_ok}" -ne 1 ]; then
+                  echo "${service} failed validation, collecting logs"
+                  docker logs --tail 300 "${container_id}" || true
+                  exit 1
+                fi
+              done
+            done
+
+            echo "Backend services deployed without dependency or DB restart: ${BACKEND_SERVICES}"
+
+  post-deploy:
+    name: Post-Deploy Check
+    if: ${{ always() && (needs.deploy-release.result == 'success' || needs.deploy-backend-service.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs:
+      - deploy-release
+      - deploy-backend-service
+
+    steps:
+      - name: Show current containers
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          fingerprint: ${{ secrets.SERVER_FINGERPRINT }}
+          script: |
+            set -eu
+            docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'

@@ -1,0 +1,25 @@
+apiVersion: 1
+
+datasources:
+  # VictoriaMetrics как основной источник
+  - name: VictoriaMetrics
+    type: prometheus
+    access: proxy
+    url: http://victoriametrics:8428
+    isDefault: true
+    jsonData:
+      httpMethod: POST
+      prometheusType: VictoriaMetrics
+      cacheLevel: 'High'
+
+  # Prometheus для отладки
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+
+  # Loki для логов
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://loki:3100

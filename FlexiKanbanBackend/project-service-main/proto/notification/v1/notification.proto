@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package notification.v1;
+
+option go_package = "project-service-main/proto/notification/v1;notificationv1";
+
+import "google/protobuf/timestamp.proto";
+
+service NotificationCandidatesService {
+  rpc StreamCandidates(StreamNotificationCandidatesRequest) returns (stream NotificationCandidatesBatch);
+}
+
+message StreamNotificationCandidatesRequest {
+  int32 window_hours = 1;
+  int32 past_hours = 2;
+  int32 batch_size = 3;
+}
+
+message NotificationCandidatesBatch {
+  repeated NotificationCandidate candidates = 1;
+}
+
+message NotificationCandidate {
+  string user_id = 1;
+  string email = 2;
+  string project_id = 3;
+  string project_title = 4;
+  string project_notify_before = 5;
+  string board_id = 6;
+  string board_title = 7;
+  string board_notify_before = 8;
+  string column_id = 9;
+  string column_title = 10;
+  string column_notify_before = 11;
+  string task_id = 12;
+  string task_title = 13;
+  string task_notify_before = 14;
+  google.protobuf.Timestamp due_at = 15;
+}

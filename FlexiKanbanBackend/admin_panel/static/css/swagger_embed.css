@@ -1,0 +1,157 @@
+.swagger-embed-page {
+  --swagger-bg: #080a12;
+  --swagger-surface: #0b1020;
+  --swagger-panel: #0f172a;
+  --swagger-text: #cfd2db;
+  --swagger-text-muted: #9ca3af;
+  --swagger-border: rgba(255, 255, 255, 0.14);
+  --swagger-toolbar-bg: rgba(8, 10, 18, 0.9);
+  --swagger-button-bg: #4a5fc1;
+  --swagger-button-border: #4a5fc1;
+  --swagger-button-secondary-border: rgba(255, 255, 255, 0.35);
+  --swagger-button-secondary-text: #cfd2db;
+  --swagger-link: #cfd2db;
+  --swagger-error: #fca5a5;
+  color-scheme: only dark;
+}
+
+.swagger-embed-page[data-theme='light'] {
+  --swagger-bg: #fffaf3;
+  --swagger-surface: #fffdf8;
+  --swagger-panel: #f3ecdf;
+  --swagger-text: #1a1e24;
+  --swagger-text-muted: #647087;
+  --swagger-border: rgba(26, 30, 36, 0.14);
+  --swagger-toolbar-bg: rgba(255, 250, 243, 0.94);
+  --swagger-button-bg: #166d5b;
+  --swagger-button-border: #166d5b;
+  --swagger-button-secondary-border: rgba(22, 109, 91, 0.28);
+  --swagger-button-secondary-text: #166d5b;
+  --swagger-link: #1a1e24;
+  --swagger-error: #8f2c1f;
+  color-scheme: light;
+}
+
+.swagger-embed-page,
+.swagger-embed-page * {
+  box-sizing: border-box;
+}
+
+.swagger-embed-page {
+  margin: 0;
+  background: var(--swagger-bg);
+  color: var(--swagger-text);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+#swagger-ui {
+  box-sizing: border-box;
+  padding: 16px;
+  color: var(--swagger-text);
+  background: var(--swagger-bg);
+}
+
+.swagger-ui,
+.swagger-ui * {
+  color: var(--swagger-link);
+}
+
+.swagger-ui .topbar {
+  background: var(--swagger-surface);
+  border-bottom: 1px solid var(--swagger-border);
+}
+
+.swagger-ui .info .title,
+.swagger-ui .info a,
+.swagger-ui .opblock-tag,
+.swagger-ui .opblock-summary-description,
+.swagger-ui .response-col_description,
+.swagger-ui .parameter__name,
+.swagger-ui .parameter__type {
+  color: var(--swagger-link);
+}
+
+.swagger-ui select,
+.swagger-ui textarea,
+.swagger-ui input[type="text"],
+.swagger-ui input[type="email"],
+.swagger-ui input[type="password"],
+.swagger-ui input[type="search"],
+.swagger-ui input[type="datetime"],
+.swagger-ui input[type="datetime-local"],
+.swagger-ui input[type="date"],
+.swagger-ui input[type="month"],
+.swagger-ui input[type="time"],
+.swagger-ui input[type="week"] {
+  background: var(--swagger-panel);
+  color: var(--swagger-text);
+  border-color: var(--swagger-border);
+}
+
+.swagger-ui .dialog-ux .modal-ux-content,
+.swagger-ui section.models.is-open {
+  background: var(--swagger-surface);
+  border-color: var(--swagger-border);
+}
+
+.swagger-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--swagger-toolbar-bg);
+  border-bottom: 1px solid var(--swagger-border);
+  backdrop-filter: blur(8px);
+}
+
+.swagger-toolbar label {
+  font-size: 0.92rem;
+  color: var(--swagger-text);
+  white-space: nowrap;
+}
+
+.swagger-toolbar input {
+  flex: 1;
+  min-width: 220px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--swagger-border);
+  background: var(--swagger-panel);
+  color: var(--swagger-text);
+}
+
+.swagger-toolbar button {
+  background: var(--swagger-button-bg);
+  color: #fff;
+  border: 1px solid var(--swagger-button-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.swagger-toolbar button:hover {
+  filter: brightness(1.05);
+}
+
+.swagger-toolbar button.secondary {
+  background: transparent;
+  border-color: var(--swagger-button-secondary-border);
+  color: var(--swagger-button-secondary-text);
+}
+
+.swagger-toolbar__hint {
+  font-size: 0.82rem;
+  color: var(--swagger-text-muted);
+  white-space: nowrap;
+}
+
+.swagger-load-error {
+  padding: 16px;
+  color: var(--swagger-error);
+  font-family: "JetBrains Mono", monospace;
+  white-space: pre-wrap;
+}
